@@ -1,0 +1,12 @@
+work/
+*.IMG
+*.img
+tools/.venv/
+__pycache__/
+resources/*/
+build/
+AP30_*_Firmware_Instructions.pdf
+*.gb
+*.gbc
+*.gba
+*.sav

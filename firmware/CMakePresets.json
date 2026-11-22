@@ -1,0 +1,14 @@
+{
+  "version": 6,
+  "configurePresets": [
+    {
+      "name": "fw",
+      "displayName": "Firmware (arm-none-eabi)",
+      "generator": "Ninja",
+      "binaryDir": "${sourceDir}/../build/fw",
+      "toolchainFile": "${sourceDir}/cmake/arm-none-eabi.cmake",
+      "cacheVariables": { "CMAKE_BUILD_TYPE": "MinSizeRel", "CMAKE_EXPORT_COMPILE_COMMANDS": "ON" }
+    }
+  ],
+  "buildPresets": [ { "name": "fw", "configurePreset": "fw" } ]
+}

@@ -1,0 +1,8 @@
+{
+  "version": 6,
+  "configurePresets": [
+    { "name": "host", "displayName": "Host: simulator and tests", "generator": "Ninja",
+      "binaryDir": "${sourceDir}/build/host", "cacheVariables": { "CMAKE_BUILD_TYPE": "Debug" } }
+  ],
+  "buildPresets": [ { "name": "host", "configurePreset": "host" } ]
+}

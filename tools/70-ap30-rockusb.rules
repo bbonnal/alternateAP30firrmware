@@ -1,0 +1,5 @@
+# Let the logged-in user talk to Rockchip USB devices (AP30 loader / mask-ROM mode) without sudo.
+# Must sort before 73-seat-late.rules, or the uaccess tag is ignored.
+# Install: sudo cp tools/70-ap30-rockusb.rules /etc/udev/rules.d/ && sudo udevadm control --reload-rules
+SUBSYSTEM=="usb", ATTR{idVendor}=="2207", MODE="0660", TAG+="uaccess"
+SUBSYSTEM=="usb", ATTR{idVendor}=="071b", MODE="0660", TAG+="uaccess"

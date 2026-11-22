@@ -1,0 +1,17 @@
+--- a/ff.c
++++ b/ff.c
+@@ -3640,7 +3640,13 @@
+ 			szbfat = (fmt == FS_FAT16) ?				/* (Needed FAT size) */
+ 				fs->n_fatent * 2 : fs->n_fatent * 3 / 2 + (fs->n_fatent & 1);
+ 		}
+-		if (fs->fsize < (szbfat + (SS(fs) - 1)) / SS(fs)) return FR_NO_FILESYSTEM;	/* (BPB_FATSz must not be less than the size needed) */
++		if (fs->fsize < (szbfat + (SS(fs) - 1)) / SS(fs)) {
++			/* AP30 patch: cards formatted by the stock firmware declare a FAT32 FAT a few entries
++			   too short for their cluster count (seen: 29496 sectors where 29497 are needed).
++			   Other systems mount them. Use only the clusters the FAT can describe. */
++			if (fmt != FS_FAT32 || (szbfat + (SS(fs) - 1)) / SS(fs) - fs->fsize > 8) return FR_NO_FILESYSTEM;
++			fs->n_fatent = fs->fsize * (SS(fs) / 4);
++		}
+ 
+ #if !FF_FS_READONLY
+ 		/* Get FSInfo if available */

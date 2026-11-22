@@ -1,0 +1,22 @@
+--- a/walnut_cgb.h
++++ b/walnut_cgb.h
+@@ -2658,8 +2658,19 @@
+ #endif
+ 
+ 
++/* AP30 patch: the front-end may draw the lines itself (WALNUT_GB_DRAW_LINE_HOOK); this
++ * function then stays as __gb_draw_line_orig, the reference its tests compare with. */
++#ifdef WALNUT_GB_DRAW_LINE_HOOK
++void __gb_draw_line_orig(struct gb_s *gb);
+ void __gb_draw_line(struct gb_s *gb)
+ {
++	WALNUT_GB_DRAW_LINE_HOOK(gb);
++}
++void __gb_draw_line_orig(struct gb_s *gb)
++#else
++void __gb_draw_line(struct gb_s *gb)
++#endif
++{
+ 	uint8_t pixels[160] = {0};
+ 	const uint8_t hram_io_ly = gb->hram_io[IO_LY];
+ #if WALNUT_FULL_GBC_SUPPORT

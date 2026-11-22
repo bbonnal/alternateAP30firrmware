@@ -1,0 +1,11 @@
+#!/bin/sh
+# SPDX-License-Identifier: GPL-3.0-or-later
+# SPDX-FileCopyrightText: 2026 alternateAP30firmware contributors
+# Git pre-commit hook: the provenance guard, then the host tools' tests.
+# Install once:  ln -s ../../tools/pre-commit .git/hooks/pre-commit
+root=$(git rev-parse --show-toplevel) || exit 1
+python3 -I "$root/tools/provcheck.py" || exit 1
+if git diff --cached --name-only | grep -q '^tools/'; then
+    (cd "$root/tools" && uv run --extra test pytest -q 2>&1 | tail -1 | grep -q passed) || { echo "pre-commit: tools tests failed"; exit 1; }
+fi
+exit 0

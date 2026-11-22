@@ -1,0 +1,120 @@
+# Third-party code in this tree: what was declared when it was taken.
+# Vendored files are never edited in place; changes go into patch files next to them.
+# (The fetch/verify tooling of fieldlink's scheme, and MANIFEST.json, come with milestone M2.)
+
+[[library]]
+name = "fusion-pixel-12px"
+version = "2026.10.16"
+license = "OFL-1.1"
+from = "https://github.com/TakWolf/fusion-pixel-font (fusion-pixel-font-12px-proportional-bdf-v2026.10.16.zip)"
+via = "echo-mini-newfw@b979178:fw/font/fusion-pixel-12px"
+keep = ["fusion-pixel-12px-proportional-ja.bdf", "OFL.txt", "LICENSES", "SOURCE.txt"]
+note = "Printable ASCII is compiled in (tools/mkfont.py); the full blob comes with the LVGL fallback font."
+
+[[library]]
+name = "fatfs"
+version = "R0.16 + patches p1.."
+license = "FatFs (BSD-1-Clause style)"
+from = "https://elm-chan.org/fsw/ff/arc/ff16.zip"
+via = "stm32/fieldlink/firmware/third_party/fatfs (already fetched, hashed and patched there: its MANIFEST.json)"
+keep = ["ff.c", "ff.h", "diskio.h", "ffunicode.c", "00history.txt", "00readme.txt", "LICENSE.txt"]
+note = "ffconf.h is ours: firmware/config/ffconf.h"
+patches = ["patches/fatfs-0001-accept-short-fat32-fat.patch"]   # already applied to fatfs/ff.c
+
+[[library]]
+name = "lvgl"
+version = "9.5.0"
+license = "MIT"
+from = "https://github.com/lvgl/lvgl/archive/refs/tags/v9.5.0.tar.gz"
+via = "stm32/fieldlink/firmware/third_party/lvgl (tarball and tree hashes in its MANIFEST.json)"
+keep = ["src", "lvgl.h", "lvgl_private.h", "lv_version.h", "lv_conf_template.h", "LICENCE.txt", "README.md"]
+note = "lv_conf.h is ours: firmware/config/lv_conf.h (trimmed: plan section 3)"
+
+[[library]]
+name = "montserrat"
+version = "Medium, as shipped with LVGL 9.5.0"
+license = "OFL-1.1"
+from = "https://raw.githubusercontent.com/lvgl/lvgl/v9.5.0/scripts/built_in_font/Montserrat-Medium.ttf"
+sha256 = "421f26b23e2be6b98373d32acd3cb2897b154d4bf0a77d26534ce476e4cbed53"
+keep = ["Montserrat-Medium.ttf", "OFL.txt"]
+note = "The UI fonts are generated from it at build time (tools/mklvfont.py): ASCII, Latin-1, Latin Extended-A, common punctuation."
+
+[[library]]
+name = "walnut-cgb"
+version = "a42c186 (2026-08-17)"
+license = "MIT"
+from = "https://github.com/Mr-PauI/Walnut-CGB"
+commit = "a42c186917516cc9c80515ceae1121600a071628"
+keep = ["walnut_cgb.h", "LICENSE", "version.all", "README.md"]
+patches = ["patches/walnut-cgb-0001-draw-line-hook.patch"]   # already applied to walnut-cgb/walnut_cgb.h
+note = "Game Boy and Game Boy Color core (a fork of Peanut-GB, with parts from SameBoy; all MIT). ADR 0009."
+
+[[library]]
+name = "freertos"
+version = "FreeRTOS-Kernel V11.3.2"
+license = "MIT"
+from = "https://github.com/FreeRTOS/FreeRTOS-Kernel"
+commit = "8a59a4b19bf72977819feddef87d41163ced7004"
+keep = ["include", "tasks.c", "queue.c", "list.c", "portable/GCC/ARM_CM3", "LICENSE.md", "README.md"]
+note = "Kernel for core A (ADR 0003): tasks, queues and mutexes only, the Cortex-M3 port, no heap. Unchanged; configured by firmware/config/FreeRTOSConfig.h, joined to the board layer by firmware/rtos/rtos.c."
+
+[[library]]
+name = "minigb_apu"
+version = "as carried by Walnut-CGB a42c186 (examples/sdl2/minigb_apu)"
+license = "MIT"
+from = "https://github.com/Mr-PauI/Walnut-CGB"
+commit = "a42c186917516cc9c80515ceae1121600a071628"
+keep = ["minigb_apu.c", "minigb_apu.h", "LICENSE"]
+note = "Game Boy sound chip (Mahyar Koshkouei, after Alex Baines's MiniGBS). Unchanged; compiled into emu/gbe.c, which sets its rate and sample format. ADR 0009."
+
+# The codec libraries of the second core, taken as echo-mini-newfw@b979178 carries them in its
+# third_party/ (their notices: ECHO_MINI_THIRD_PARTY_NOTICES.md here; echo-mini-newfw's own MIT
+# licence: ECHO_MINI_LICENSE). The glue and runtime in firmware/hifi/ are echo-mini-newfw's
+# (MIT; mp3asm/*.S and alacdec.* Apache-2.0, wvasm/*.S BSD-3-Clause: see their headers).
+[[library]]
+name = "opus"
+version = "1.5.2 (decoder variant)"
+license = "BSD-3-Clause"
+via = "echo-mini-newfw@b979178:third_party/opus"
+
+[[library]]
+name = "tremor-lowmem"
+version = "89a7534 + echo-mini-newfw patches"
+license = "BSD-3-Clause"
+via = "echo-mini-newfw@b979178:third_party/tremor-lowmem"
+
+[[library]]
+name = "pvmp3dec"
+version = "AOSP"
+license = "Apache-2.0"
+via = "echo-mini-newfw@b979178:third_party/pvmp3dec"
+
+[[library]]
+name = "pvaacdec"
+version = "AOSP"
+license = "Apache-2.0"
+via = "echo-mini-newfw@b979178:third_party/pvaacdec"
+
+[[library]]
+name = "alac"
+version = "Apple reference decoder"
+license = "Apache-2.0"
+via = "echo-mini-newfw@b979178:third_party/alac"
+
+[[library]]
+name = "libmpcdec"
+version = "r475"
+license = "BSD-3-Clause"
+via = "echo-mini-newfw@b979178:third_party/libmpcdec"
+
+[[library]]
+name = "wavpack"
+version = "5.9.0 (decoder; two changes marked ECHO MINI)"
+license = "BSD-3-Clause"
+via = "echo-mini-newfw@b979178:third_party/wavpack"
+
+[[library]]
+name = "dr_flac"
+version = "0.13.4"
+license = "Unlicense OR MIT-0"
+via = "echo-mini-newfw@b979178:fw/hifi/ext/dr_flac.h"
