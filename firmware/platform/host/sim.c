@@ -17,7 +17,7 @@
  *     eq                                               the curve the "player" was last given, to stdout
  *     bt state                                         the link's state and what the module was sent, to stdout
  * Options: --int IMAGE and --card IMAGE give the two volumes as disk images (the library is
- * read from them); --demo shows the first test screen instead of the application.
+ * read from them).
  * The bezel's round corners are drawn over the picture (--no-bezel: the whole panel).
  * With --window the screen is also shown in an SDL window, scaled, in real time, and the PC
  * keyboard drives it: arrows, X = A, Z = B, Enter = Start, Backspace = Select, +/- = wheel,
@@ -35,7 +35,6 @@
 #include "lvgl.h"
 #include "screen.h"
 #include "settings.h"
-#include "demo.h"
 #include "fat.h"
 #include "host_port.h"
 #include "libopen.h"
@@ -349,8 +348,6 @@ static void wheel(int steps)
 {
     if (use_app)
         app_wheel(steps);
-    else
-        ui_demo_wheel(steps);
 }
 
 static int key_down = KEY_NONE, wheel_a, wheel_b;
@@ -596,17 +593,11 @@ int main(int argc, char **argv)
             rw = 1;
         else if (!strcmp(argv[i], "--no-bezel"))
             show_bezel = 0;
-        else if (!strcmp(argv[i], "--demo"))
-            use_app = -1;
         else
             script = argv[i];
     }
     lv_port_init();
-    if (use_app < 0) {                          /* the first test screen */
-        use_app = 0;
-        lv_port_arrows_move_focus = 1;
-        ui_demo_create();
-    } else {
+    {
         int lib = -9;
         host_log_quiet = 1;
         if (img_int && !host_open_image(0, img_int, rw) && !fat_mount(svc_int_base())) {

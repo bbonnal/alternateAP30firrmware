@@ -45,7 +45,7 @@ def test_presets_in_turn(tmp_path):
         if name == "Off":
             assert bands == [] and text[2] == "Nothing is changed"
         elif name == "My own":
-            assert [g for _, g in bands] == [0] * 5 and text[2] == "Flat" and "A bands" in text[3]
+            assert [g for _, g in bands] == [0] * 10 and text[2] == "Flat" and "A bands" in text[3]
         else:
             assert bands and any(g for _, g in bands)
             boost = any(g > 0 for _, g in bands)
@@ -59,14 +59,14 @@ def test_own_curve(tmp_path):
     edit = OPEN + "key LEFT\nkey A\n"
     out = sim(tmp_path, edit + "text\n" + "key UP\n" * 14 + "text\neq\nkey RIGHT\n" + "key DOWN\n" * 14 +
               "text\neq\nkey LEFT\nkey LEFT\ntext\nkey RIGHT\nkey B\ntext\nkey LEFT\ntext\nkey RIGHT\ntext\neq\nkey B\ntext\n")
-    assert labels(out[0])[2:] == ["60 Hz   0 dB", "Left/Right band   Up/Down gain   B done"]
-    assert labels(out[1])[2] == "60 Hz   +12 dB"                # 14 presses: it stops at 12
-    assert given(out[2])[1][0] == (60, 120)
-    assert labels(out[3])[2] == "230 Hz   -12 dB"
+    assert labels(out[0])[2:] == ["31 Hz   0 dB", "Left/Right band   Up/Down gain   B done"]
+    assert labels(out[1])[2] == "31 Hz   +12 dB"                # 14 presses: it stops at 12
+    assert given(out[2])[1][0] == (31, 120)
+    assert labels(out[3])[2] == "62 Hz   -12 dB"
     times, bands = given(out[4])
-    assert bands == [(60, 120), (230, -120), (910, 0), (3600, 0), (14000, 0)]
+    assert bands == [(31, 120), (62, -120)] + [(hz, 0) for hz in (125, 250, 500, 1000, 2000, 4000, 8000, 16000)]
     assert times == 2 + 12 + 12                                 # the start, the preset, each real change
-    assert labels(out[5])[2] == "14000 Hz   0 dB"               # left from the first band: the last one
+    assert labels(out[5])[2] == "16000 Hz   0 dB"               # left from the first band: the last one
     assert "A bands" in labels(out[6])[3]                       # B closed the bands, not the screen
     assert labels(out[7])[1] == "<  Car  >"                     # and Left is a preset again
     assert labels(out[8])[1] == "<  My own  >" and given(out[9])[1] == bands   # the curve was kept meanwhile
@@ -80,7 +80,7 @@ def test_kept_and_memory(tmp_path):
     subprocess.run([TOOL, "mkdisk", "int.img", "64", music], cwd=tmp_path, check=True, capture_output=True)
     sim(tmp_path, OPEN + "key LEFT\nkey A\nkey UP\nkey UP\nkey UP\nkey B\nkey B\nwait 2000\n", "--int", "int.img", "--rw")
     out = sim(tmp_path, "eq\n" + OPEN + "text\nkey LEFT\nkey LEFT\nkey B\nwait 2000\n", "--int", "int.img", "--rw")
-    assert given(out[0]) == (1, [(60, 30), (230, 0), (910, 0), (3600, 0), (14000, 0)])
+    assert given(out[0]) == (1, [(31, 30)] + [(hz, 0) for hz in (62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000)])
     assert labels(out[1])[1] == "<  My own  >"
     out = sim(tmp_path, "eq\n" + OPEN + "text\n", "--int", "int.img", "--rw")
     assert given(out[0])[1] == [(3500, -25), (9000, -30)]       # two left of "My own": "Soft"
@@ -100,16 +100,16 @@ def chain(block):
 def test_track_rate(tmp_path):
     """The curve becomes a chain for the rate of the track that plays; one that costs too much
     at that rate is left out, and the screen says so by itself when the track changes."""
-    own = OPEN + "key LEFT\nkey A\n" + "key UP\nkey RIGHT\n" * 5 + "key B\n"    # five bands of 1 dB
+    own = OPEN + "key LEFT\nkey A\n" + "key UP\nkey RIGHT\n" * 6 + "key B\n"    # six of the ten bands at 1 dB
     out = sim(tmp_path, own + "eq\ntext\neq rate 44100\neq\ntext\neq rate 96000\neq\ntext\neq rate 192000\neq\n"
               "key RIGHT\nkey RIGHT\ntext\neq\neq rate 96000\neq\ntext\neq rate 0\neq\ntext\n")
     assert chain(out[0]) == (0, 0, 0)                           # no track: nothing written, nothing said
-    assert labels(out[1])[2] == "Level -1.3 dB, to make room"       # the bands overlap
+    assert labels(out[1])[2] == "Level -1.5 dB, to make room"       # the bands overlap
     seq1, n, state = chain(out[2])
-    assert (n, state) == (5, 1) and seq1 and seq1 % 2 == 0
-    assert labels(out[3])[2] == "Level -1.3 dB, to make room"
+    assert (n, state) == (6, 1) and seq1 and seq1 % 2 == 0
+    assert labels(out[3])[2] == "Level -1.5 dB, to make room"
     seq2, n, state = chain(out[4])
-    assert (n, state) == (0, 2) and seq2 > seq1                 # five filters at 96 kHz: none
+    assert (n, state) == (0, 2) and seq2 > seq1                 # six filters at 96 kHz (five fit): none
     assert labels(out[5])[2] == "Not used at this track's rate"
     assert chain(out[6])[1:] == (0, 2)
     assert labels(out[7])[1:3] == ["<  Bass  >", "Not used at this track's rate"]   # at 192 kHz nothing is

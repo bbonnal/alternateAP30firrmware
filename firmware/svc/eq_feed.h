@@ -10,8 +10,9 @@
 
 enum { EQF_OFF, EQF_ON, EQF_TOO_FAST };
 
-/* Filters core B can afford at a rate (plan 6.5: five up to 48 kHz, fewer above, none over
- * 96 kHz). A curve that needs more is not played in part: the track goes untouched. */
+/* Filters core B is given at a rate: ten up to 48 kHz, five up to 96 kHz, none above. By the
+ * listing a filter costs about 200 cycles a frame, so ten at 48 kHz are near 96 MHz of core B's
+ * 200 beside the decoder: NOT MEASURED on the device with ten at work (five were the plan's rule). A curve that needs more is not played in part: the track goes untouched. */
 uint32_t eqf_budget(uint32_t rate);
 
 /* Where the chain goes (the control block's fields). Before anything else. */

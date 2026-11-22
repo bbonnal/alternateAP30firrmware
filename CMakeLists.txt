@@ -180,7 +180,7 @@ endforeach()
 add_library(ui_fonts STATIC ${UI_FONT_SRC})
 target_link_libraries(ui_fonts PUBLIC tp_lvgl)
 
-add_executable(ap30-sim ${FW}/platform/host/sim.c ${FW}/ui/lv_port.c ${FW}/ui/demo.c ${FW}/ui/vlist.c
+add_executable(ap30-sim ${FW}/platform/host/sim.c ${FW}/ui/lv_port.c ${FW}/ui/vlist.c
     ${FW}/ui/app.c ${FW}/ui/pad.c ${FW}/ui/home.c ${FW}/ui/music.c ${FW}/ui/setpage.c ${FW}/ui/btui.c ${FW}/ui/eqscreen.c ${FW}/ui/files.c ${FW}/ui/nowplay.c ${FW}/ui/art.c ${FW}/ui/status.c ${FW}/ui/screen.c ${FW}/kern/keyladder.c ${FW}/kern/bezel.c)
 target_include_directories(ap30-sim PRIVATE ${FW}/kern ${FW}/ui ${FW}/boot)
 target_compile_options(ap30-sim PRIVATE -Wall -Wextra -Werror -Wshadow)

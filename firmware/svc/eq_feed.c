@@ -16,7 +16,7 @@ static struct {
 
 uint32_t eqf_budget(uint32_t rate)
 {
-    return rate <= 48000 ? 5 : rate <= 96000 ? 3 : 0;
+    return rate <= 48000 ? 10 : rate <= 96000 ? 5 : 0;
 }
 
 void eqf_target(volatile uint32_t *seq, volatile struct eq_coefs *k)

@@ -17,7 +17,7 @@ const struct eq_preset eq_presets[] = {
 };
 const unsigned eq_preset_count = sizeof eq_presets / sizeof eq_presets[0];
 
-const uint16_t eq_custom_hz[EQ_CUSTOM_BANDS] = { 60, 230, 910, 3600, 14000 };
+const uint16_t eq_custom_hz[EQ_CUSTOM_BANDS] = { 31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000 };
 
 void eq_custom_curve(const int8_t *gain_db, struct eq_curve *out)
 {
@@ -25,7 +25,7 @@ void eq_custom_curve(const int8_t *gain_db, struct eq_curve *out)
     for (int i = 0; i < EQ_CUSTOM_BANDS; i++) {
         int g = gain_db[i] < -12 ? -12 : gain_db[i] > 12 ? 12 : gain_db[i];
         out->band[i].freq_hz = eq_custom_hz[i];
-        out->band[i].q_x100 = i == 0 || i == EQ_CUSTOM_BANDS - 1 ? 71 : 90;
+        out->band[i].q_x100 = i == 0 || i == EQ_CUSTOM_BANDS - 1 ? 71 : 141;   /* (peaks an octave wide) */
         out->band[i].gain_tdb = (int16_t)(g * 10);
         out->band[i].type = i == 0 ? EQ_LOW_SHELF : i == EQ_CUSTOM_BANDS - 1 ? EQ_HIGH_SHELF : EQ_PEAK;
     }

@@ -61,8 +61,9 @@ struct eq_preset {
 extern const struct eq_preset eq_presets[];
 extern const unsigned eq_preset_count;
 
-/* The user's own curve: a low shelf, three peaks, a high shelf, two octaves apart */
-#define EQ_CUSTOM_BANDS 5
+/* The user's own curve: ten bands an octave apart (31 Hz to 16 kHz), a low shelf, eight peaks,
+ * a high shelf. A band left at 0 dB costs nothing. (Five bands two octaves apart until 2026-11.) */
+#define EQ_CUSTOM_BANDS 10
 extern const uint16_t eq_custom_hz[EQ_CUSTOM_BANDS];
 void eq_custom_curve(const int8_t *gain_db, struct eq_curve *out);     /* gains in dB, -12 to 12 */
 

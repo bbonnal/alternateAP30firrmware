@@ -187,7 +187,13 @@
      * - bitmaps with transparency may use ARGB8888
      */
     #define LV_DRAW_SW_SUPPORT_RGB565       1
+    /* (the screen by DMA takes the pixels in their natural order: the swapped blends are code
+     * nobody runs then. The CPU path and the PC simulator still need them.) */
+    #if defined(LCD_DMA) && LCD_DMA
+    #define LV_DRAW_SW_SUPPORT_RGB565_SWAPPED       0
+    #else
     #define LV_DRAW_SW_SUPPORT_RGB565_SWAPPED       1
+    #endif
     #define LV_DRAW_SW_SUPPORT_RGB565A8     0
     #define LV_DRAW_SW_SUPPORT_RGB888       0
     #define LV_DRAW_SW_SUPPORT_XRGB8888     0
@@ -787,7 +793,7 @@
 
 #define LV_USE_ARCLABEL  0
 
-#define LV_USE_BAR        1
+#define LV_USE_BAR        0   /* (the play screen paints its own: 3 KiB of code area back) */
 
 #define LV_USE_BUTTON        1
 
@@ -824,8 +830,8 @@
 
 #define LV_USE_LABEL      1
 #if LV_USE_LABEL
-    #define LV_LABEL_TEXT_SELECTION 1   /**< Enable selecting text of the label */
-    #define LV_LABEL_LONG_TXT_HINT 1    /**< Store some extra info in labels to speed up drawing of very long text */
+    #define LV_LABEL_TEXT_SELECTION 0   /**< Enable selecting text of the label */
+    #define LV_LABEL_LONG_TXT_HINT 0    /**< Store some extra info in labels to speed up drawing of very long text */
     #define LV_LABEL_WAIT_CHAR_COUNT 3  /**< The count of wait chart */
 #endif
 
@@ -904,7 +910,7 @@
 /* Documentation for layouts can be found here: https://docs.lvgl.io/master/common-widget-features/layouts/index.html . */
 
 /** A layout similar to Flexbox in CSS. */
-#define LV_USE_FLEX 1
+#define LV_USE_FLEX 0     /* (no screen uses it since the first test screen went: 4 KiB back) */
 
 /** A layout similar to Grid in CSS. */
 #define LV_USE_GRID 0

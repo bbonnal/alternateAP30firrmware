@@ -373,11 +373,11 @@ int main(int argc, char **argv)
     /* 7. The feed: what core B can afford, the design made once a rate, the block written
      * again for each track, the state for the screen */
     {
-        struct eq_curve five;
-        static const int8_t g[5] = { 6, -3, 2, -4, 5 };
+        struct eq_curve five;               /* (six of the ten bands at work) */
+        static const int8_t g[EQ_CUSTOM_BANDS] = { 6, -3, 2, -4, 5, 3 };
         eq_custom_curve(g, &five);
-        CHECK(eqf_budget(8000) == 5 && eqf_budget(44100) == 5 && eqf_budget(48000) == 5 && eqf_budget(88200) == 3 &&
-              eqf_budget(96000) == 3 && eqf_budget(176400) == 0 && eqf_budget(192000) == 0, "the budget");
+        CHECK(eqf_budget(8000) == 10 && eqf_budget(44100) == 10 && eqf_budget(48000) == 10 && eqf_budget(88200) == 5 &&
+              eqf_budget(96000) == 5 && eqf_budget(176400) == 0 && eqf_budget(192000) == 0, "the budget");
         eqf_track(0);
         eqf_curve(&five);
         CHECK(eqf_state() == EQF_OFF, "a state without a track");
@@ -386,7 +386,7 @@ int main(int argc, char **argv)
         eqf_track(48000);
         uint32_t s1 = ctl_seq;
         k1 = ctl_k;
-        CHECK(eqf_state() == EQF_ON && ctl_k.n == 5 && s1 && !(s1 & 1), "five bands at 48 kHz: state %d, %u filters",
+        CHECK(eqf_state() == EQF_ON && ctl_k.n == 6 && s1 && !(s1 & 1), "six bands at 48 kHz: state %d, %u filters",
               eqf_state(), ctl_k.n);
         ctl_seq = 0;                            /* the next track: the block cleared */
         memset(&ctl_k, 0, sizeof ctl_k);
@@ -394,7 +394,7 @@ int main(int argc, char **argv)
         CHECK(ctl_seq > s1 && !(ctl_seq & 1) && same_chain(&k1, &ctl_k), "the same rate again: seq %u after %u",
               ctl_seq, s1);
         eqf_track(96000);
-        CHECK(eqf_state() == EQF_TOO_FAST && ctl_k.n == 0 && ctl_seq > s1 + 2, "five bands at 96 kHz: state %d, %u filters",
+        CHECK(eqf_state() == EQF_TOO_FAST && ctl_k.n == 0 && ctl_seq > s1 + 2, "six bands at 96 kHz: state %d, %u filters",
               eqf_state(), ctl_k.n);
         eqf_curve(preset("Bass"));
         eq_design(preset("Bass"), 96000, EQ_MAX_BANDS, &k2);

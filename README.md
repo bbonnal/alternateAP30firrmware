@@ -36,7 +36,7 @@ Pictures from the PC simulator, which runs the same interface code as the player
 - **Music:** FLAC, MP3, AAC and ALAC (M4A), Ogg Vorbis, Opus, WAV, AIFF, Musepack and WavPack, up to 192 kHz. Cover art from embedded JPEG pictures. Shuffle, repeat, favourites, and it remembers where you stopped.
 - **Library:** artists, albums, songs, genres and folders, read from the internal memory and the card. A few thousand songs are indexed in seconds.
 - **Bluetooth headphones:** search, connect, and reconnect to the last device by itself. The headphones' own play, pause and next keys work.
-- **Equaliser:** seven presets and one curve of your own with five bands.
+- **Equaliser:** seven presets and one curve of your own with ten bands.
 - **Games:** Game Boy and Game Boy Color, with sound and saves. You bring your own game files.
 - **USB disk:** the player shows its internal memory and its card to a computer, to copy music and games.
 

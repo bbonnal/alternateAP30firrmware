@@ -5,7 +5,13 @@
  * the eight keys, timings in the development log, the save file, the sound as an option.
  *
  * Keys: the D-pad, A, B, Start, Select as on a Game Boy; the wheel push opens a menu (back to
- * the game, the picture's size: fit, fill, 1:1, save now, leave); the wheel is the volume when the build has the sound. */
+ * the game, the picture's size: fit, fill, 1:1, save now, start again, leave); the wheel is the
+ * volume when the build has the sound.
+ *
+ * Two files next to the ROM: NAME.sav, the cartridge's own save memory (what the game's "save"
+ * writes, the file other emulators read), and NAME.state, the whole machine as it stood when
+ * the game was left or "Save now" was chosen. A game with a state starts from it: the player
+ * goes on exactly where he was, each game from its own place. */
 #include "audio.h"
 #include "dac.h"
 #include "volume.h"
@@ -232,18 +238,18 @@ static int find_rom(void)
 
 /* ---- the cartridge's save RAM: a .sav file next to the ROM, written with FatFs ---- */
 static FATFS sdfs;
-static char sav_path[FAT_NAME_MAX + 16];
-static int sav_ready;
+static char sav_path[FAT_NAME_MAX + 16], sta_path[FAT_NAME_MAX + 16];
+static int sd_mounted = -1, sav_ready;
 
-static void sav_name(void)
+static void sav_name(char *path, const char *ext)
 {
-    int n = ksnprintf(sav_path, sizeof sav_path, "1:/ROMS/%s", rom_name), dot = -1;
+    int n = ksnprintf(path, sizeof sav_path, "1:/ROMS/%s", rom_name), dot = -1;
     for (int i = n - 1; i > 8; i--)
-        if (sav_path[i] == '.') {
+        if (path[i] == '.') {
             dot = i;
             break;
         }
-    ksnprintf(sav_path + (dot > 0 ? dot : n), 5, ".sav");
+    ksnprintf(path + (dot > 0 ? dot : n), 9, "%s", ext);
 }
 
 static void sav_load(void)
@@ -253,8 +259,12 @@ static void sav_load(void)
     uint8_t *ram = gbe_sram(&size);
     UINT br = 0;
 
-    sav_name();
-    sav_ready = size && !f_mount(&sdfs, "1:", 1);
+    if (sd_mounted < 0) {
+        sav_name(sav_path, ".sav");
+        sav_name(sta_path, EMU_FRAMES ? ".tstate" : ".state");   /* (a test run leaves the player's alone) */
+        sd_mounted = !f_mount(&sdfs, "1:", 1);
+    }
+    sav_ready = size && sd_mounted;
     if (!sav_ready)
         return;
     FRESULT r = f_open(&f, sav_path, FA_READ);
@@ -284,6 +294,60 @@ static int sav_store(void)
     fat_forget();                               /* the FAT changed under the reader's cache */
     romc.index = romc.cluster = 0;
     return r || bw != size ? -2 : 0;
+}
+
+/* ---- the whole machine: a .state file next to the ROM ---- */
+static int sta_write(void *f, void *buf, uint32_t n)
+{
+    UINT bw = 0;
+    return f_write(f, buf, n, &bw) || bw != n ? -1 : 0;
+}
+
+static int sta_read(void *f, void *buf, uint32_t n)
+{
+    UINT br = 0;
+    return f_read(f, buf, n, &br) || br != n ? -1 : 0;
+}
+
+/* 0: the game goes on from its state; 1: there is none (or not one of this game and build);
+ * -2: a damaged one, and the machine with it: start the game again */
+static int sta_load(void)
+{
+    static FIL f;
+
+    if (sd_mounted <= 0)
+        return 1;
+    FRESULT r = f_open(&f, sta_path, FA_READ);
+    int e = 1;
+    if (!r) {
+        e = gbe_state_load(sta_read, &f);
+        f_close(&f);
+    }
+    dlog("emu: state file %s: %s", sta_path, r ? "none yet" : !e ? "loaded" : e == -1 ? "not this game's or this build's" :
+         "DAMAGED");
+    return e == -1 ? 1 : e;
+}
+
+/* A state cut short would be refused at the next start, but it is not left on the card */
+static int sta_store(void)
+{
+    static FIL f;
+
+    if (sd_mounted <= 0)
+        return -1;
+    uint32_t t0 = millis();
+    FRESULT r = f_open(&f, sta_path, FA_WRITE | FA_CREATE_ALWAYS);
+    if (!r) {
+        r = gbe_state_save(sta_write, &f) ? FR_DISK_ERR : FR_OK;
+        FRESULT c = f_close(&f);
+        r = r ? r : c;
+        if (r)
+            f_unlink(sta_path);
+    }
+    fat_forget();
+    romc.index = romc.cluster = 0;
+    dlog("emu: state written: %d, %u ms", r, millis() - t0);
+    return r ? -2 : 0;
 }
 
 /* ---- the sound: each frame's 738 samples go a little ahead of where the audio DMA reads ----
@@ -451,10 +515,10 @@ static uint8_t keys_now(void)
 #define C_MENU_BG  0x18e3u      /* dark grey-blue */
 #define C_MENU_SEL 0xe443u      /* the player's orange */
 #define MENU_X 48
-#define MENU_Y 56
+#define MENU_Y 46
 #define MENU_W 200
-#define MENU_H 128
-enum { M_RESUME, M_PICTURE, M_SAVE, M_LEAVE, M_COUNT };
+#define MENU_H 148
+enum { M_RESUME, M_PICTURE, M_SAVE, M_AGAIN, M_LEAVE, M_COUNT };
 
 #if EMU_FRAMES
 static const char *menu_script = "DAAADAUUA";  /* tests: picture three times (as it was), save now, back */
@@ -498,7 +562,8 @@ static void menu_draw(int sel, const char *note)
         if (i == M_PICTURE)
             ksnprintf(line, sizeof line, "Picture: %s", modes[mode].name);
         else
-            ksnprintf(line, sizeof line, "%s", i == M_RESUME ? "Back to the game" : i == M_SAVE ? "Save now" : "Leave the game");
+            ksnprintf(line, sizeof line, "%s", i == M_RESUME ? "Back to the game" : i == M_SAVE ? "Save now" : i == M_AGAIN ? "Start again" :
+                      "Leave the game");
         lcd_fill(MENU_X + 6, y - 2, MENU_W - 12, 20, bg);
         text_draw(MENU_X + 12, y, line, MENU_X + MENU_W - 12, fg, bg);
     }
@@ -506,12 +571,12 @@ static void menu_draw(int sel, const char *note)
         text_draw(MENU_X + 12, MENU_Y + MENU_H - 18, note, MENU_X + MENU_W - 8, DEV_GREY, C_MENU_BG);
 }
 
-static int sav_store(void);
+static int start_game(int with_state);
 
 /* 1: leave the game; 0: back to it (the picture is drawn again by the next frame) */
 static int menu(void)
 {
-    int sel = 0;
+    int sel = 0, again = 0;
     const char *note = 0;
 #if !EMU_FRAMES
     while (gpio_get(PIN_WHEEL_PUSH))            /* the push that opened it: let go first */
@@ -519,10 +584,11 @@ static int menu(void)
 #endif
     menu_draw(sel, note);
     for (;;) {
-        int k = menu_key(), leave = -1;
+        int k = menu_key(), leave = -1, sure = again;
         wdt_kick();
         if (k == KEY_NONE)
             continue;
+        again = 0;
         note = 0;
         if (k == KEY_UP)
             sel = (sel + M_COUNT - 1) % M_COUNT;
@@ -538,10 +604,16 @@ static int menu(void)
             else if (sel == M_PICTURE) {
                 set_mode((mode + 1) % MODE_COUNT);      /* (clears the panel: the game shows at the next frame) */
                 settings.emu_mode = (uint8_t)mode;      /* written when the game is left */
-            } else {
-                int r = sav_store();
-                note = r == 0 ? "Saved to the card" : r == -1 ? "This game has no save memory" : "NOT saved: card error";
-                dlog("emu: menu: save now: %d", r);
+            } else if (sel == M_SAVE) {
+                int r = sav_store(), t = sta_store();   /* (no save memory, -1, is no fault) */
+                note = r == -2 || t ? "NOT saved: card error" : "Saved: the game starts from here";
+                dlog("emu: menu: save now: %d, state %d", r, t);
+            } else if (sel == M_AGAIN && !sure) {
+                again = 1;                      /* asked twice: what was not saved is lost */
+                note = "A again: from the beginning";
+            } else if (sel == M_AGAIN) {
+                dlog("emu: menu: start again: %d", start_game(0));
+                leave = 0;
             }
         }
         dlog("emu: menu: key %d, item %d, picture %s", k, sel, modes[mode].name);
@@ -567,9 +639,25 @@ static uint8_t keys_script(uint32_t f)
 }
 #endif
 
-int main(void)
+/* The game from its state when it has one and with_state says so, else from its beginning with
+ * the cartridge's save memory, as a console switched on. 0, or gbe_start()'s error. */
+static int start_game(int with_state)
 {
     static const struct gbe_host host = { rom_read, on_line };
+
+    for (;;) {
+        int e = gbe_start(&host);
+        if (e)
+            return e;
+        sav_load();
+        if (!with_state || sta_load() >= 0)
+            return 0;
+        with_state = 0;                         /* a damaged state: the machine set up again */
+    }
+}
+
+int main(void)
+{
 
     clock_core_a_wait = EMU_WAIT;
     gbe_fastline = !EMU_CORE_LINES;
@@ -585,7 +673,7 @@ int main(void)
         dev_end();
     }
     uint32_t t0 = ticks();
-    int e = gbe_start(&host);
+    int e = start_game(!EMU_FRAMES);            /* (a test run is the same run every time) */
     dlog("emu: start %d in %u us: '%s', %s", e, ticks() - t0, e ? "-" : gbe_title(),
          e ? "-" : gbe_is_color() ? "Game Boy Color" : "Game Boy");
     if (e) {
@@ -593,7 +681,6 @@ int main(void)
         mdelay(3000);
         dev_end();
     }
-    sav_load();
     int se = settings_load();                   /* the picture's size is the user's choice */
     dlog("emu: settings %d, picture %u", se, settings.emu_mode);
     set_mode(se ? EMU_MODE : settings.emu_mode);
@@ -676,6 +763,7 @@ int main(void)
             snd_hush();
             if (!sav_store())
                 sav_writes++;
+            sta_store();                        /* or a start from an older state would undo the game's save */
             snd_resume();
             next = ticks();                     /* (the write took a moment: no catching up) */
         }
@@ -710,6 +798,7 @@ int main(void)
     if (sav_dirty || gbe_sram_changed())
         if (!sav_store())
             sav_writes++;
+    sta_store();                                /* where the player was: the next start is from here */
     dlog("emu: bank cache: %u loads, %u hits; save file written %u times", gbe_bank_loads, gbe_bank_hits, sav_writes);
 #if EMU_FRAMES
     {

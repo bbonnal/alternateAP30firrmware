@@ -4,6 +4,7 @@
  * bank cache's work.
  *   ap30-gb ROM FRAMES [--shot N FILE.ppm]... [--key FROM TO KEYS]... [--sound] [--wav FILE.wav]
  * --sound: the sound is computed too and hashed; --wav: and written (16 bits, stereo, 44.1 kHz).
+ * --save-state N FILE: the machine after frame N to a file; --load-state FILE: start from one.
  * KEYS: letters among a b s(elect) t(start) r l u d, held from frame FROM to frame TO. */
 #include <stdio.h>
 #include <stdlib.h>
@@ -28,6 +29,16 @@ static void line(const uint16_t *px, int y)
     for (int x = 0; x < GBE_W; x++)             /* every line as it comes, a pixel at a time: the
                                                  * device's test builds count the same way */
         hash = (hash ^ px[x]) * 16777619u;
+}
+
+static int st_write(void *f, void *buf, uint32_t n)
+{
+    return fwrite(buf, 1, n, f) == n ? 0 : -1;
+}
+
+static int st_read(void *f, void *buf, uint32_t n)
+{
+    return fread(buf, 1, n, f) == n ? 0 : -1;
 }
 
 static void le(FILE *f, uint32_t v, int n)
@@ -87,6 +98,16 @@ int main(int argc, char **argv)
         fprintf(stderr, "gbe_start: %d\n", e);
         return 1;
     }
+    for (int i = 3; i + 1 < argc; i++)
+        if (!strcmp(argv[i], "--load-state")) {
+            FILE *f = fopen(argv[i + 1], "rb");
+            int r = f ? gbe_state_load(st_read, f) : -9;
+            if (f)
+                fclose(f);
+            printf("state loaded: %d\n", r);
+            if (r)
+                return 1;
+        }
     printf("title '%s', %s, save RAM ", gbe_title(), gbe_is_color() ? "Game Boy Color" : "Game Boy");
     uint32_t n;
     gbe_sram(&n);
@@ -113,6 +134,17 @@ int main(int argc, char **argv)
                     le(wav, (uint16_t)pcm[i], 2);
             }
         }
+        for (int i = 3; i + 2 < argc; i++)
+            if (!strcmp(argv[i], "--save-state") && atoi(argv[i + 1]) == f) {
+                FILE *sf = fopen(argv[i + 2], "wb");
+                int r = sf ? gbe_state_save(st_write, sf) : -9;
+                if (sf)
+                    fclose(sf);
+                if (r) {
+                    fprintf(stderr, "state not saved: %d\n", r);
+                    return 1;
+                }
+            }
         for (int i = 3; i + 2 < argc; i++)
             if (!strcmp(argv[i], "--shot") && atoi(argv[i + 1]) == f)
                 shot(argv[i + 2]);

@@ -67,7 +67,7 @@ endforeach()
 add_library(ui_fonts STATIC ${UI_FONT_SRC})
 target_link_libraries(ui_fonts PUBLIC tp_lvgl)
 target_compile_options(ui_fonts PRIVATE -Os)
-add_library(ui STATIC ui/lv_port.c ui/demo.c ui/vlist.c ui/app.c ui/pad.c ui/home.c ui/music.c ui/setpage.c ui/btui.c ui/eqscreen.c ui/files.c ui/nowplay.c ui/art.c ui/status.c ui/screen.c)
+add_library(ui STATIC ui/lv_port.c ui/vlist.c ui/app.c ui/pad.c ui/home.c ui/music.c ui/setpage.c ui/btui.c ui/eqscreen.c ui/files.c ui/nowplay.c ui/art.c ui/status.c ui/screen.c)
 target_include_directories(ui PUBLIC ui)
 target_link_libraries(ui PUBLIC tp_lvgl ui_fonts kern svc PRIVATE ap30_warn)
 
@@ -143,12 +143,6 @@ endfunction()
 
 ap30_pack(pack_stor main=stor)
 ap30_pack(pack_usbd main=usbd probe=probe)
-
-set(LVDEMO_SECONDS 8 CACHE STRING "The lvdemo image ends this long after the last input")
-ap30_app(lvdemo apps/main.ld apps/lvdemo/main.c)
-target_link_libraries(lvdemo PRIVATE ui tp_lvgl ui_fonts c_nano gcc)
-target_compile_definitions(lvdemo PRIVATE BUILD_ID="${BUILD_ID}" LVDEMO_SECONDS=${LVDEMO_SECONDS})
-ap30_pack(pack_lvdemo main=lvdemo)
 
 ap30_app(libscan apps/main.ld apps/libscan/main.c)
 target_link_libraries(libscan PRIVATE svc)

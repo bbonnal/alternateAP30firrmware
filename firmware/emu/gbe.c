@@ -184,10 +184,10 @@ void gbe_frame(uint8_t keys, int draw)
 /* The chip's output sits on a steady level (the console had a capacitor behind it, the
  * headphones here have none): taken out with the console's own time constant, about 250
  * samples. */
+static int32_t dc[2];                           /* the steady level, times 256 */
+
 void gbe_audio(int16_t *out)
 {
-    static int32_t dc[2];                       /* the steady level, times 256 */
-
     minigb_apu_audio_callback(&apu, out);
     for (int i = 0; i < GBE_AUDIO_FRAMES * 2; i++) {
         int32_t *d = &dc[i & 1], v = out[i];
@@ -219,4 +219,99 @@ int gbe_sram_changed(void)
     int d = sram_dirty;
     sram_dirty = 0;
     return d;
+}
+
+/* ---- the whole machine to a file and back ----
+ * A head (what the state belongs to), the parts as they lie in memory, a sum over the parts.
+ * The parts hold addresses of this program's functions: they are put back after a load, never
+ * taken from the file. A state is good for the build that wrote it and the ROM it was made
+ * with; anything else is refused before the machine is touched. */
+#define STATE_MAGIC "AP30GBS1"
+struct state_head {
+    char magic[8];
+    uint32_t gb_size, apu_size, sram_size, rom_id;
+};
+struct state_part {
+    void *p;
+    uint32_t n;
+};
+
+static uint32_t fnv(uint32_t h, const void *p, uint32_t n)
+{
+    for (const uint8_t *b = p; n; n--)
+        h = (h ^ *b++) * 16777619u;
+    return h;
+}
+
+static void state_head(struct state_head *h)
+{
+    memset(h, 0, sizeof *h);
+    memcpy(h->magic, STATE_MAGIC, 8);
+    h->gb_size = sizeof gb;
+    h->apu_size = sizeof apu;
+    h->sram_size = sram_size;
+    h->rom_id = fnv(2166136261u, bank(0) + 0x100, 0x50);    /* the cartridge's header */
+}
+
+static int state_parts(struct state_part *pt)
+{
+    pt[0] = (struct state_part){ &gb, sizeof gb };
+    pt[1] = (struct state_part){ &apu, sizeof apu };
+    pt[2] = (struct state_part){ dc, sizeof dc };
+    pt[3] = (struct state_part){ sram, sram_size };
+    return 4;
+}
+
+int gbe_state_save(gbe_io write, void *ctx)
+{
+    struct state_head h;
+    struct state_part pt[4];
+    uint32_t sum = 2166136261u;
+    int n = state_parts(pt);
+
+    state_head(&h);
+    if (write(ctx, &h, sizeof h))
+        return -1;
+    for (int i = 0; i < n; i++) {
+        sum = fnv(sum, pt[i].p, pt[i].n);
+        if (pt[i].n && write(ctx, pt[i].p, pt[i].n))
+            return -1;
+    }
+    return write(ctx, &sum, sizeof sum) ? -1 : 0;
+}
+
+int gbe_state_load(gbe_io read, void *ctx)
+{
+    struct state_head h, mine;
+    struct state_part pt[4];
+    uint32_t sum = 2166136261u, theirs = 0;
+    int n = state_parts(pt), bad = 0;
+
+    state_head(&mine);
+    if (read(ctx, &h, sizeof h) || memcmp(&h, &mine, sizeof h))
+        return -1;
+    struct gb_s *k = &gb;                       /* this program's functions, kept over the load */
+    __typeof__(k->gb_serial_tx) tx = k->gb_serial_tx;
+    __typeof__(k->gb_serial_rx) rx = k->gb_serial_rx;
+    __typeof__(k->gb_bootrom_read) boot = k->gb_bootrom_read;
+    __typeof__(k->display.lcd_draw_line) draw = k->display.lcd_draw_line;
+    void *priv = k->direct.priv;
+    for (int i = 0; i < n && !bad; i++) {
+        bad = pt[i].n && read(ctx, pt[i].p, pt[i].n);
+        sum = fnv(sum, pt[i].p, pt[i].n);
+    }
+    bad = bad || read(ctx, &theirs, sizeof theirs) || theirs != sum;
+    k->gb_rom_read = rom8;
+    k->gb_rom_read_16bit = rom16;
+    k->gb_rom_read_32bit = rom32;
+    k->gb_cart_ram_read = ram_read;
+    k->gb_cart_ram_write = ram_write;
+    k->gb_error = on_error;
+    k->gb_serial_tx = tx;
+    k->gb_serial_rx = rx;
+    k->gb_bootrom_read = boot;
+    k->display.lcd_draw_line = draw;
+    k->direct.priv = priv;
+    sram_dirty = 0;
+    return bad ? -2 : 0;
 }

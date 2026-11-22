@@ -43,6 +43,15 @@ int gbe_is_color(void);
 uint8_t *gbe_sram(uint32_t *size);              /* the cartridge's save RAM */
 int gbe_sram_changed(void);                     /* written since the last call */
 
+/* The whole machine as it stands between two frames (processor, memories, picture and sound
+ * chips, the save RAM), written and read through the caller's function: n bytes, 0 or < 0.
+ * A state belongs to the ROM it was made with and to the build that wrote it.
+ * gbe_state_load: 0; -1 not a state of this game and build, the machine is as it was; -2 the
+ * file ends early or is damaged, the machine is in pieces: gbe_start() again. */
+typedef int (*gbe_io)(void *ctx, void *buf, uint32_t n);
+int gbe_state_save(gbe_io write, void *ctx);
+int gbe_state_load(gbe_io read, void *ctx);
+
 extern uint32_t gbe_bank_loads, gbe_bank_hits;  /* the cache at work */
 extern int gbe_dualfetch;
 extern int gbe_fastline;         /* 1 (default): our line drawing (gbline.h); 0: the core's */

@@ -62,3 +62,36 @@ def test_sound(tmp_path):
     (tmp_path / "plain.gb").write_bytes(mkgbtest.build())
     plain = run(tmp_path / "plain.gb", 300, "--sound")[0]
     assert re.search(r"peak (\d+)", plain).group(1) == "0"   # the program without sound code is silent
+
+
+@pytest.mark.skipif(not GB.exists(), reason="host build missing")
+def test_state(tmp_path):
+    """The whole machine written to a file in the middle of a run and read back by a new run:
+    from there on the same pictures and the same samples as the run that was never stopped. A
+    state of another game is refused, and so is one cut short."""
+    import mkgbtest
+    rom = tmp_path / "ap30snd.gb"
+    rom.write_bytes(mkgbtest.build(sound=True))
+    st, a_wav, b_wav = tmp_path / "s.state", tmp_path / "a.wav", tmp_path / "b.wav"
+    run(rom, 600, "--wav", a_wav, "--save-state", "299", st, "--shot", "599", tmp_path / "a.ppm",
+        "--shot", "299", tmp_path / "mid.ppm")
+    out, _ = run(rom, 300, "--load-state", st, "--wav", b_wav, "--shot", "299", tmp_path / "b.ppm")
+    assert "state loaded: 0" in out
+    assert (tmp_path / "a.ppm").read_bytes() == (tmp_path / "b.ppm").read_bytes()
+    assert (tmp_path / "a.ppm").read_bytes() != (tmp_path / "mid.ppm").read_bytes()
+    a, b = a_wav.read_bytes()[44:], b_wav.read_bytes()[44:]
+    assert len(b) == 300 * 738 * 4 and a[len(b):] == b and a[:len(b)] != b
+
+    other = tmp_path / "plain.gb"
+    other.write_bytes(mkgbtest.build())
+    r = subprocess.run([GB, other, "10", "--load-state", st], capture_output=True, text=True)
+    assert r.returncode == 1 and "state loaded: -1" in r.stdout
+    cut = tmp_path / "cut.state"
+    cut.write_bytes(st.read_bytes()[:-100])
+    r = subprocess.run([GB, rom, "10", "--load-state", cut], capture_output=True, text=True)
+    assert r.returncode == 1 and "state loaded: -2" in r.stdout
+    bent = bytearray(st.read_bytes())
+    bent[len(bent) // 2] ^= 1
+    cut.write_bytes(bent)
+    r = subprocess.run([GB, rom, "10", "--load-state", cut], capture_output=True, text=True)
+    assert r.returncode == 1 and "state loaded: -2" in r.stdout

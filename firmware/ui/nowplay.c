@@ -80,6 +80,28 @@ static void paint_seek(lv_event_t *e)
     }
 }
 
+/* The progress: a track and what is played of it, painted (no widget for it) */
+static int prog_pm;                     /* thousandths */
+
+static void paint_prog(lv_event_t *e)
+{
+    lv_layer_t *l = lv_event_get_layer(e);
+    lv_area_t a;
+    lv_obj_get_coords(lv_event_get_target(e), &a);
+    int w = a.x2 - a.x1 + 1, on = w * prog_pm / 1000;
+    pad_fill(l, a.x1, a.y1, w, 6, P_BAR, 3);
+    if (on >= 6)
+        pad_fill(l, a.x1, a.y1, on, 6, P_ACCENT, 3);
+}
+
+static void prog_set(int pm)
+{
+    if (pm != prog_pm) {
+        prog_pm = pm;
+        lv_obj_invalidate(prog);
+    }
+}
+
 static uint16_t c565(uint32_t c)
 {
     return (uint16_t)((c >> 19) << 11 | (c >> 10 & 63) << 5 | (c >> 3 & 31));
@@ -245,7 +267,7 @@ void np_tick(void)
             lv_label_set_text(state_l, "");
             lv_label_set_text(next_l, "");
             shown_next = 0xfffffffeu;
-            lv_bar_set_value(prog, 0, LV_ANIM_OFF);
+            prog_set(0);
             lv_obj_add_flag(seek_obj, LV_OBJ_FLAG_HIDDEN);
         }
         return;
@@ -279,10 +301,10 @@ void np_tick(void)
     set_time(t_now, ms);
     if (len) {
         set_time(t_len, len);
-        lv_bar_set_value(prog, (int32_t)((uint64_t)(ms > len ? len : ms) * 1000 / len), LV_ANIM_OFF);
+        prog_set((int)((uint64_t)(ms > len ? len : ms) * 1000 / len));
     } else {
         lv_label_set_text(t_len, "");
-        lv_bar_set_value(prog, 0, LV_ANIM_OFF);
+        prog_set(0);
     }
 }
 
@@ -431,17 +453,11 @@ void np_init(void)
     line1 = label(scr, TEXT_X, ART_Y + 74, TEXT_W, &ap30_font_12, C_DIM, LV_LABEL_LONG_MODE_CLIP);
     line2 = label(scr, TEXT_X, ART_Y + 90, TEXT_W, &ap30_font_12, C_DIM, LV_LABEL_LONG_MODE_CLIP);
 
-    prog = lv_bar_create(scr);
+    prog = lv_obj_create(scr);
     lv_obj_remove_style_all(prog);
     lv_obj_set_pos(prog, ART_X, PROG_Y);
     lv_obj_set_size(prog, SCR_W - 2 * ART_X, 6);
-    lv_obj_set_style_bg_color(prog, lv_color_hex(C_BAR), 0);
-    lv_obj_set_style_bg_opa(prog, LV_OPA_COVER, 0);
-    lv_obj_set_style_radius(prog, 3, 0);
-    lv_obj_set_style_bg_color(prog, lv_color_hex(C_SEL), LV_PART_INDICATOR);
-    lv_obj_set_style_bg_opa(prog, LV_OPA_COVER, LV_PART_INDICATOR);
-    lv_obj_set_style_radius(prog, 3, LV_PART_INDICATOR);
-    lv_bar_set_range(prog, 0, 1000);
+    lv_obj_add_event_cb(prog, paint_prog, LV_EVENT_DRAW_MAIN, NULL);
     seek_obj = lv_obj_create(scr);
     lv_obj_remove_style_all(seek_obj);
     lv_obj_set_pos(seek_obj, ART_X, PROG_Y + 10);

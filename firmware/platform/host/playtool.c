@@ -256,9 +256,10 @@ int main(int argc, char **argv)
             name = eq_presets[p].name;
             i++;
         } else if (!strcmp(argv[i], "--own") && i + 1 < argc) {
-            int g[EQ_CUSTOM_BANDS];
+            int g[EQ_CUSTOM_BANDS] = { 0 };        /* (bands not given stay at 0 dB) */
             int8_t g8[EQ_CUSTOM_BANDS];
-            if (sscanf(argv[++i], "%d,%d,%d,%d,%d", g, g + 1, g + 2, g + 3, g + 4) != 5)
+            if (sscanf(argv[++i], "%d,%d,%d,%d,%d,%d,%d,%d,%d,%d", g, g + 1, g + 2, g + 3, g + 4, g + 5, g + 6, g + 7, g + 8,
+                       g + 9) < 1)
                 return usage();
             for (int b = 0; b < EQ_CUSTOM_BANDS; b++) {
                 if (g[b] < -12 || g[b] > 12)

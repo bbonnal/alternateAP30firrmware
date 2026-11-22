@@ -126,10 +126,10 @@ def test_curve_measured(tmp_path, rate, bits, args):
 
 @needs_flac
 def test_left_out_at_a_high_rate(tmp_path):
-    """Five filters at 96 kHz are more than the device affords: the track is not touched"""
+    """Six filters at 96 kHz are more than the device affords: the track is not touched"""
     src = noise(2 * 6000, 24, 9)
     wav(tmp_path / "h.wav", 96000, 24, 2, src)
-    said, _, _, got = play(flac(tmp_path / "h.wav"), "--own", "3,3,3,3,3")
+    said, _, _, got = play(flac(tmp_path / "h.wav"), "--own", "3,3,3,3,3,3")
     assert "left out at this rate" in said and got == [s << 8 for s in src]
     said, _, _, got = play(flac(tmp_path / "h.wav"), "--eq", "Bass")             # two filters fit
     assert "at work, 2 filters" in said and got != [s << 8 for s in src]
