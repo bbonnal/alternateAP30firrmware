@@ -175,7 +175,7 @@ static void on_frame(const struct bt_frame *f, void *ctx)
             ev(BT_EV_UNKNOWN, f);
         if (st.state != BT_OFF) {
             adopting = 0;
-            set_state(BT_IDLE, st.state == BT_STARTING ? BT_OK : BT_E_LOST);
+            set_state(BT_IDLE, st.state == BT_STARTING ? st.error : BT_E_LOST);
             cmd('Q');
             if (want_last) {
                 want_last = 0;
@@ -290,6 +290,17 @@ static void on_frame(const struct bt_frame *f, void *ctx)
     }
 }
 
+/* An attempt given up: "CT00" does not stop the module calling a device that does not answer
+ * (it still said "CQL" minutes later, 2026-11-23), and nothing else can be done meanwhile.
+ * Switched off and on, it forgets the attempt; the error is told once it is ready. */
+static void restart(enum bt_error e)
+{
+    txn = rx_open = silent = want_last = retry_due = 0;
+    bt_dec_init(&dec, on_frame, 0);
+    io->power(1);
+    set_state(BT_STARTING, e);
+}
+
 void bt_init(const struct bt_io *io_, const struct bt_cfg *c)
 {
     io = io_;
@@ -390,7 +401,11 @@ void bt_connect(const struct bt_dev *dev, uint32_t now)
 void bt_disconnect(uint32_t now)
 {
     t_now = now;
-    if (st.state != BT_CONNECTED && st.state != BT_CONNECTING)
+    if (st.state == BT_CONNECTING) {
+        restart(BT_OK);
+        return;
+    }
+    if (st.state != BT_CONNECTED)
         return;
     cmd('T');
     t_cmd = now;
@@ -441,10 +456,8 @@ void bt_tick(uint32_t now)
     if (st.state == BT_SCANNING && cfg.scan_ms && now - t_state >= cfg.scan_ms)
         bt_scan_stop(now);
     else if (st.state == BT_CONNECTING && cfg.connect_ms && now - t_state >= cfg.connect_ms) {
-        cmd('T');
-        t_cmd = now;
-        asked_off = 1;
-        set_state(BT_IDLE, BT_E_TIMEOUT);
+        restart(BT_E_TIMEOUT);
+        return;
     } else if (st.state == BT_IDLE && cfg.idle_off_ms && now - t_state >= cfg.idle_off_ms) {
         power_off(st.error);
         return;

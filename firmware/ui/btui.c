@@ -14,10 +14,10 @@ const struct app_bt *app_bt;
 
 /* The rows of the list depend on the state; they are laid out again at every change */
 enum { R_POWER, R_PEER, R_END, R_LAST, R_SCAN, R_ERROR, R_FORGET, R_UNKNOWN, R_FOUND };
-static uint8_t rows[8 + BT_FOUND_MAX];
+static uint8_t rows[8 + BT_KNOWN_MAX + BT_FOUND_MAX];
 static uint32_t nrows;
-static struct bt_dev last;
-static int have_last, store_read, save_due, my_depth;
+static struct bt_dev known[BT_KNOWN_MAX];       /* BT.TXT: the first one is "Connect"'s, the others listed */
+static int nknown, store_read, save_due, my_depth;
 static char last_unknown[40];
 static enum bt_state shown_state;
 static enum bt_error shown_error;
@@ -44,9 +44,47 @@ static const char *dev_name(const struct bt_dev *d)
     static char hex[20];
     if (d->name[0])
         return d->name;
-    lv_snprintf(hex, sizeof hex, "%02x:%02x:%02x:%02x:%02x:%02x", d->addr[0], d->addr[1], d->addr[2], d->addr[3],
-                d->addr[4], d->addr[5]);
+    /* the module gives the address lowest byte first (given in that order, it paged the laptop) */
+    lv_snprintf(hex, sizeof hex, "%02x:%02x:%02x:%02x:%02x:%02x", d->addr[5], d->addr[4], d->addr[3], d->addr[2],
+                d->addr[1], d->addr[0]);
     return hex;
+}
+
+static void load(void)
+{
+    nknown = bt_store_load(known, BT_KNOWN_MAX);
+    if (nknown < 0)
+        nknown = 0;
+}
+
+/* The devices listed: the known ones but the first (it has its own "Connect"), then those found */
+static int ndevs(void)
+{
+    return (nknown > 1 ? nknown - 1 : 0) + bt_get()->nfound;
+}
+
+static const struct bt_dev *dev_at(int i)
+{
+    int k = nknown > 1 ? nknown - 1 : 0;
+    return i < k ? &known[i + 1] : &bt_get()->found[i - k];
+}
+
+/* A device connected goes to the top of the known ones; a name given by hand is kept */
+static void remember(const struct bt_dev *d)
+{
+    struct bt_dev top = *d;
+    int j = 0;
+    while (j < nknown && lv_memcmp(known[j].addr, d->addr, 6))
+        j++;
+    if (j < nknown && known[j].name[0])
+        lv_memcpy(top.name, known[j].name, sizeof top.name);
+    if (j == nknown && nknown < BT_KNOWN_MAX)
+        nknown++;
+    if (j == nknown)
+        j--;                                    /* full: the last one goes */
+    lv_memmove(&known[1], &known[0], (uint32_t)j * sizeof known[0]);
+    known[0] = top;
+    save_due = 1;
 }
 
 static void layout(void)
@@ -58,16 +96,16 @@ static void layout(void)
         rows[nrows++] = R_PEER;
         rows[nrows++] = R_END;
     }
-    if (s->state == BT_IDLE && have_last)
+    if (s->state == BT_IDLE && nknown)
         rows[nrows++] = R_LAST;
     if (s->state == BT_IDLE || s->state == BT_SCANNING) {
         rows[nrows++] = R_SCAN;
-        for (int i = 0; i < s->nfound; i++)
+        for (int i = 0; i < ndevs(); i++)
             rows[nrows++] = (uint8_t)(R_FOUND + i);
     }
     if (s->error != BT_OK && (s->state == BT_OFF || s->state == BT_IDLE || s->state == BT_CONNECTING))
         rows[nrows++] = R_ERROR;
-    if (s->state == BT_IDLE && have_last)
+    if (s->state == BT_IDLE && nknown)
         rows[nrows++] = R_FORGET;
     if (s->unknown && s->state != BT_OFF)
         rows[nrows++] = R_UNKNOWN;
@@ -108,7 +146,7 @@ static void item(const struct vl_source *src, uint32_t i, char *main_, char *sub
         lv_snprintf(main_, VL_TEXT_MAX, "%s", s->state == BT_CONNECTED ? "Disconnect" : "Cancel");
         break;
     case R_LAST:
-        lv_snprintf(main_, VL_TEXT_MAX, "Connect to %s", dev_name(&last));
+        lv_snprintf(main_, VL_TEXT_MAX, "Connect to %s", dev_name(&known[0]));
         break;
     case R_SCAN:
         if (s->state == BT_SCANNING) {
@@ -122,7 +160,7 @@ static void item(const struct vl_source *src, uint32_t i, char *main_, char *sub
         lv_snprintf(main_, VL_TEXT_MAX, "%s", bt_error_text(s->error));
         break;
     case R_FORGET:
-        lv_snprintf(main_, VL_TEXT_MAX, "Forget %s", dev_name(&last));
+        lv_snprintf(main_, VL_TEXT_MAX, "Forget %s", dev_name(&known[0]));
         break;
     case R_UNKNOWN:                             /* the last one as it came: something to read out, or to
                                                  * photograph, when it happens in a car */
@@ -130,8 +168,8 @@ static void item(const struct vl_source *src, uint32_t i, char *main_, char *sub
         lv_snprintf(sub, VL_TEXT_MAX, "%u", (unsigned)s->unknown);
         break;
     default:
-        if (rows[i] - R_FOUND < s->nfound)
-            lv_snprintf(main_, VL_TEXT_MAX, "%s", dev_name(&s->found[rows[i] - R_FOUND]));
+        if (rows[i] - R_FOUND < ndevs())
+            lv_snprintf(main_, VL_TEXT_MAX, "%s", dev_name(dev_at(rows[i] - R_FOUND)));
         break;
     }
 }
@@ -143,7 +181,7 @@ static void user_power(int on)
     settings.bt_on = (uint8_t)on;
     app_settings_changed();
     if (on)
-        bt_on(now(), have_last ? &last : 0);
+        bt_on(now(), nknown ? &known[0] : 0);
     else
         bt_off();
 }
@@ -163,7 +201,7 @@ static void open(const struct vl_source *src, uint32_t i)
         bt_disconnect(now());
         break;
     case R_LAST:
-        bt_connect(&last, now());
+        bt_connect(&known[0], now());
         break;
     case R_SCAN:
         if (s->state == BT_SCANNING)
@@ -172,8 +210,8 @@ static void open(const struct vl_source *src, uint32_t i)
             bt_scan(now());
         break;
     case R_FORGET:
-        have_last = 0;
-        if (bt_store_save(0))
+        lv_memmove(&known[0], &known[1], (uint32_t)--nknown * sizeof known[0]);
+        if (bt_store_save(known, nknown))
             say("Could not be written");
         pad_redraw();
         break;
@@ -182,8 +220,8 @@ static void open(const struct vl_source *src, uint32_t i)
     case R_UNKNOWN:
         break;
     default:
-        if (rows[i] - R_FOUND < s->nfound)
-            bt_connect(&s->found[rows[i] - R_FOUND], now());
+        if (rows[i] - R_FOUND < ndevs())
+            bt_connect(dev_at(rows[i] - R_FOUND), now());
         break;
     }
 }
@@ -196,11 +234,6 @@ static void say(const char *text)
         pad_message(text);
     else
         vl_message(text);
-}
-
-static int same(const struct bt_dev *a, const struct bt_dev *b)
-{
-    return !lv_memcmp(a->addr, b->addr, 6) && !lv_strcmp(a->name, b->name);
 }
 
 static void on_event(enum bt_event e, const struct bt_frame *f)
@@ -217,11 +250,10 @@ static void on_event(enum bt_event e, const struct bt_frame *f)
         app_player->get(&state, &track, &ms, &len);
     switch (e) {
     case BT_EV_STATE:
-        if (s->state == BT_CONNECTED && s->have_peer && s->peer.name[0] && !(have_last && same(&last, &s->peer))) {
-            last = s->peer;                     /* (the name may come one poll after the link) */
-            have_last = 1;
-            save_due = 1;
-        }
+        /* (the name may come one poll after the link) */
+        if (s->state == BT_CONNECTED && s->have_peer && s->peer.name[0] &&
+            !(nknown && !lv_memcmp(known[0].addr, s->peer.addr, 6) && known[0].name[0]))
+            remember(&s->peer);
         if (s->state != shown_state || s->error != shown_error) {
             log_text(s->error != BT_OK && s->error != shown_error ? bt_error_text(s->error) : bt_state_name(s->state));
             if (s->state == BT_CONNECTED && shown_state != BT_CONNECTED) {
@@ -292,8 +324,8 @@ void btui_init(void)
     my_depth = -1;
     if (settings.bt_on) {                       /* left on: it comes back by itself, with its device */
         store_read = 1;
-        have_last = !bt_store_load(&last);
-        bt_resume(now(), have_last ? &last : 0);
+        load();
+        bt_resume(now(), nknown ? &known[0] : 0);
     }
 }
 
@@ -437,7 +469,7 @@ static void focus_fix(void)
     uint32_t n = tiles(t);
     if (focus == FOCUS_NONE || focus == FOCUS_BUG)
         return;
-    if (IS_DEV(focus) && focus - R_FOUND < s->nfound && (s->state == BT_IDLE || s->state == BT_SCANNING))
+    if (IS_DEV(focus) && focus - R_FOUND < ndevs() && (s->state == BT_IDLE || s->state == BT_SCANNING))
         return;
     for (uint32_t i = 0; i < n; i++)
         if (t[i] == focus)
@@ -471,8 +503,8 @@ static void bt_paint(lv_layer_t *l)
     if (busy)
         pad_fit(name, sizeof name, s->have_peer && !s->incoming ? dev_name(&s->peer) : "A device", &ap30_font_20, PW - 96);
     else
-        pad_fit(name, sizeof name, have_last ? dev_name(&last) : "No device yet", &ap30_font_20, PW - 96);
-    pad_text(l, &ap30_font_20, busy || have_last ? P_TEXT : P_DIM, PX + 56, PAD_TOP + 18, PW - 96, name, LV_TEXT_ALIGN_LEFT);
+        pad_fit(name, sizeof name, nknown ? dev_name(&known[0]) : "No device yet", &ap30_font_20, PW - 96);
+    pad_text(l, &ap30_font_20, busy || nknown ? P_TEXT : P_DIM, PX + 56, PAD_TOP + 18, PW - 96, name, LV_TEXT_ALIGN_LEFT);
     pad_fill(l, PX + PW - 30, PAD_TOP + 10, 30, 30, focus == FOCUS_BUG ? P_ACCENT : P_TILE, 8);        /* the log */
     pad_icon(l, PAD_I_BUG[0], PX + PW - 22, PAD_TOP + 25, focus == FOCUS_BUG ? P_ON_ACC : P_DIM);
     if (s->error != BT_OK && (s->state == BT_OFF || s->state == BT_IDLE || s->state == BT_CONNECTING))
@@ -490,11 +522,11 @@ static void bt_paint(lv_layer_t *l)
         pad_text(l, &ap30_font_14, here ? P_ON_ACC : P_TEXT, x, TILE_Y + 10, w, tile_word(t[i]), LV_TEXT_ALIGN_CENTER);
     }
     if (s->state == BT_IDLE || s->state == BT_SCANNING)         /* the devices found */
-        for (uint32_t r = 0; r < DEVS && dev_top + r < (uint32_t)s->nfound; r++) {
+        for (uint32_t r = 0; r < DEVS && dev_top + r < (uint32_t)ndevs(); r++) {
             int y = DEV_Y + (int)r * DEV_H, here = focus == R_FOUND + dev_top + r;
             if (here)
                 pad_fill(l, PX, y, PW, DEV_H - 1, P_ACCENT, 6);
-            pad_fit(name, sizeof name, dev_name(&s->found[dev_top + r]), &ap30_font_12, PW - 20);
+            pad_fit(name, sizeof name, dev_name(dev_at(dev_top + r)), &ap30_font_12, PW - 20);
             pad_text(l, &ap30_font_12, here ? P_ON_ACC : P_TEXT, PX + 10, y + 1, PW - 20, name, LV_TEXT_ALIGN_LEFT);
         }
 }
@@ -521,7 +553,7 @@ static int bt_key(uint32_t k)
     const struct bt_status *s = bt_get();
     uint8_t t[3];
     uint32_t n = tiles(t), at = 0;
-    int found = s->state == BT_IDLE || s->state == BT_SCANNING ? s->nfound : 0;
+    int found = s->state == BT_IDLE || s->state == BT_SCANNING ? ndevs() : 0;
 
     focus_fix();
     while (at < n && t[at] != focus)
@@ -608,7 +640,7 @@ void btui_toggle(void)
         return;
     if (!store_read) {
         store_read = 1;
-        have_last = !bt_store_load(&last);
+        load();
     }
     user_power(bt_get()->state == BT_OFF);
     pad_redraw();
@@ -621,7 +653,7 @@ void btui_open(void)
         return;
     if (!store_read) {                          /* at the first visit: not a file read at every start */
         store_read = 1;
-        have_last = !bt_store_load(&last);
+        load();
     }
     (void)src;
     focus = 0;                                  /* (not a tile: the first thing to do is taken) */
@@ -645,7 +677,7 @@ void btui_service(void)
     bt_tick(now());
     if (save_due) {
         save_due = 0;
-        bt_store_save(&last);                   /* (a read-only volume, the simulator: not kept) */
+        bt_store_save(known, nknown);       /* (a read-only volume, the simulator: not kept) */
     }
     if (app_player && now() - t_play >= 250) {
         int state = 0;

@@ -116,7 +116,11 @@ static void m_send(const uint8_t *p, uint32_t n)
         mod.link_at = now + (uint32_t)mod.link_ms;
         reply("CKKK");
         break;
-    case 'T':
+    case 'T':                                   /* (a device called is called on: the AP30, 2026-11-23) */
+        if (mod.state == M_LINK) {
+            reply("CKKK");
+            break;
+        }
         mod.state = M_IDLE;
         reply("CKKKCTOK");
         break;
@@ -413,10 +417,12 @@ static void link_tests(int splits)
     CHECK(sent("CP00") == 3 && sent("CL061166") == 1 && s->state == BT_CONNECTING);
     run(800);
     CHECK(sent("CL061166") == 2 && s->state == BT_CONNECTING);
-    /* giving the attempt up */
+    /* giving the attempt up: the module is restarted, and does not call the device again */
+    int ons = mod.power_ons;
     bt_disconnect(now);
-    run(1000);
-    CHECK(s->state == BT_IDLE && sent("CT00") == 1 && s->error == BT_OK);
+    run(2000);
+    CHECK(s->state == BT_IDLE && mod.power_ons == ons + 1 && mod.state == M_IDLE && s->error == BT_OK);
+    CHECK(sent("CL061166") == 2);
     bt_off();
     CHECK(s->state == BT_OFF && !mod.powered);
 
@@ -427,8 +433,11 @@ static void link_tests(int splits)
     bt_on(now, &last);
     run(21000);
     CHECK(s->state == BT_CONNECTING);
+    run(2500);                                  /* (the module restarted, ready again) */
+    CHECK(s->state == BT_IDLE && s->error == BT_E_TIMEOUT && mod.power_ons == 2 && mod.state == M_IDLE);
+    bt_scan(now);                               /* the search is free again */
     run(1000);
-    CHECK(s->state == BT_IDLE && s->error == BT_E_TIMEOUT && sent("CT00") == 1);
+    CHECK(s->state == BT_SCANNING && sent("CS00") == 1);
     bt_off();
 
     /* after a restart of ours: a module still on with its link is taken as it is */

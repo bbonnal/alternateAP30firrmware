@@ -56,7 +56,8 @@ def test_home_tile_switches_it(tmp_path):
 def test_search_and_connect(tmp_path):
     out = sim(tmp_path, SEARCH + "text\nbt state\nkey DOWN\nkey A\nwait 300\ntext\nkey A\nwait 700\nbt state\n"
               "wait 5000\ntext\nbt state\nkey B\npad\n")
-    assert rows(out[0]) == ["Bluetooth", "On", "Searching", "Stop", "WH-1000XM4", "a0:b1:c2:d3:e4:f5", "Car-Kit"]
+    # (a device without a name: its address, highest byte first; the module sends the lowest first)
+    assert rows(out[0]) == ["Bluetooth", "On", "Searching", "Stop", "WH-1000XM4", "f5:e4:d3:c2:b1:a0", "Car-Kit"]
     st, f, sent = state(out[1])
     assert st == "Searching" and f["found"] == "3" and sent == ["on", "S0"]
     # connecting: the device's line is selected, so the second A did not cancel
@@ -124,6 +125,26 @@ def test_remote_keys_drive_the_player(tmp_path):
     assert rows(out[1]) == ["Bluetooth", "On", "Search for devices"]
     out = sim(tmp_path, "wait 2000\n" + OPEN + "text\nbt state\n", "--int", "int.img", "--rw")
     assert rows(out[0]) == ["Bluetooth", "On", "Search for devices"] and state(out[1])[2] == ["on"]
+
+
+def test_devices_written_by_hand(tmp_path):
+    # AP30/BT.TXT as typed on a PC: the first device is the one to connect, the others are listed
+    # above the search; connected, a device goes to the top with the name it was given
+    tree = tmp_path / "tree"
+    (tree / "AP30").mkdir(parents=True)
+    (tree / "AP30/BT.TXT").write_text("# mine\r\n66-55-44-43-22-11 Headphones\r\nnot an address\r\n"
+                                      "  302010AE1E00   Car \r\n")    # the made-up module's WH-1000XM4 and Car-Kit
+    subprocess.run([TOOL, "mkdisk", tmp_path / "int.img", "64", tree], check=True, capture_output=True)
+    out = sim(tmp_path, ON + "wait 6000\nbt state\n", "--int", "int.img", "--rw")   # switched on: the first is called
+    assert state(out[0])[0] == "Connected"
+    # disconnected: offered by the name it was given; then the second one, from the list
+    out = sim(tmp_path, "wait 7000\n" + OPEN + "key A\nwait 1000\ntext\nkey DOWN\nkey A\nwait 41000\nbt state\n",
+              "--int", "int.img", "--rw")
+    assert rows(out[0]) == ["Bluetooth", "On", "Connect to Headphones", "Search for devices", "Car", "Forget Headphones"]
+    assert state(out[1])[0] == "Connected"
+    # at the next start it is the first (its call cancelled here: the module is restarted)
+    out = sim(tmp_path, "wait 7000\n" + OPEN + "key A\nwait 3000\ntext\n", "--int", "int.img", "--rw")
+    assert rows(out[0])[:5] == ["Bluetooth", "On", "Connect to Car", "Search for devices", "Headphones"]
 
 
 def wav():

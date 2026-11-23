@@ -189,14 +189,23 @@ static void bt_service(void)
             step = -1;
     }
 #endif
-    if (n) {
-        static uint8_t last[64];
-        static uint32_t last_n;
-        if (n != last_n || memcmp(b, last, n)) {
-            bt_log("<", b, n);
-            memcpy(last, b, n);
-            last_n = n;
+    /* A reply comes through the ring in pieces: logged whole, once the line has been quiet for
+     * 30 ms (bt_link's end of a burst); bytes past what a log line shows are left out. */
+    static uint8_t burst[64], last[64];
+    static uint32_t burst_n, last_n, t_rx;
+    if (n)
+        t_rx = millis();
+    for (uint32_t i = 0; i < n && burst_n < sizeof burst; i++)
+        burst[burst_n++] = b[i];
+    if (burst_n && millis() - t_rx >= 30) {
+        if (burst_n != last_n || memcmp(burst, last, burst_n)) {
+            bt_log("<", burst, burst_n);
+            memcpy(last, burst, burst_n);
+            last_n = burst_n;
         }
+        burst_n = 0;
+    }
+    if (n) {
         btui_rx(b, n);
     }
     btui_service();
