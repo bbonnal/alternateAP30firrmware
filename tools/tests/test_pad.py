@@ -133,6 +133,14 @@ def test_select_shuffles(tmp_path, image):
     assert "| Now playing" in out[2] and any(x.endswith("/5") for x in out[2]) and "| Bach" in out[2]  # an artist's songs
 
 
+def test_shuffle_starts_anywhere(tmp_path, image):
+    # shuffled, the song started at plays first: it is drawn too, not always the artist's first song
+    again = "key B\nwait 137\nkey SELECT\nwait 300\ntext\n"
+    out = sim(tmp_path, image, "key A\nkey DOWN\nkey SELECT\nwait 300\ntext\n" + again * 5)
+    starts = {next(x for x in block if x.endswith("/5")) for block in out[:6]}
+    assert len(starts) >= 3
+
+
 def test_loader_mode_is_in_settings(tmp_path, image):
     # the last line of Settings: A asks the platform for the loader's USB mode
     r = sim(tmp_path, image, "key DOWN\nkey RIGHT\nkey RIGHT\nkey A\nkey UP\npad\nkey A\n")

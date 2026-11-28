@@ -159,10 +159,7 @@ static void a_shuffle(void)
             if (!lbv_item(LBV_TRACKS, album, j, &ids[n]))
                 n++;
     }
-    if (n) {
-        app_set_play_mode(1);                   /* (PLAY_SHUFFLE) */
-        app_play(ids, n, 0);
-    }
+    app_shuffle(ids, n);
 }
 
 static int a_key(uint32_t k)

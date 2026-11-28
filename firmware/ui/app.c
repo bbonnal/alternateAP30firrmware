@@ -630,8 +630,22 @@ void app_shuffle_all(void)
     for (uint32_t j = 0; j < n && k < APP_IDS; j++)
         if (!lbv_item(LBV_SONGS, 0, first + j, &ids_buf[k]))
             k++;
+    app_shuffle(ids_buf, k);
+}
+
+/* Shuffled, the player keeps the song it is started at first and mixes only the others: the
+ * start is drawn too, or every shuffle began with the list's first song */
+void app_shuffle(const uint32_t *ids, uint32_t n)
+{
+    static uint32_t r;
+    if (!n)
+        return;
+    r ^= lv_tick_get() * 2654435761u | 1;       /* (when the key was pressed: never the same twice) */
+    r ^= r << 13;
+    r ^= r >> 17;
+    r ^= r << 5;
     app_set_play_mode(1);                       /* (PLAY_SHUFFLE) */
-    app_play(ids_buf, k, 0);
+    app_play(ids, n, r % n);
 }
 
 /* The bottom bar: what plays and where in it */
