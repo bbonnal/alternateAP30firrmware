@@ -10,7 +10,7 @@
 #include "screen.h"
 #include "settings.h"
 
-enum { S_BROWSE, S_ORDER, S_SCREEN, S_GAME, S_REBUILD, S_USB, S_DIAG, S_VERSION, S_LOADER, S_COUNT };
+enum { S_BROWSE, S_ORDER, S_SCREEN, S_LOCKED, S_GAME, S_REBUILD, S_USB, S_DIAG, S_VERSION, S_LOADER, S_COUNT };
 #define ROWS 4
 #define X    20
 #define W    256
@@ -27,7 +27,7 @@ static int count(void)
 
 static const char *name(int i)
 {
-    static const char *const n[S_COUNT] = { "Browse music by", "Play order", "Screen off after", "Game picture",
+    static const char *const n[S_COUNT] = { "Browse music by", "Play order", "Screen off after", "Keys when locked", "Game picture",
                                             "Rebuild the library", "USB disk", "Diagnostics", "Version", "Loader mode" };
     return n[i];
 }
@@ -41,6 +41,7 @@ static const char *value(int i)
     case S_BROWSE:  return app_browse_name();
     case S_ORDER:   return order[settings.play_mode % 4];
     case S_SCREEN:  return screen_timeout_name();
+    case S_LOCKED:  return settings.locked_keys ? "Skip, pause" : "Asleep";
     case S_GAME:    return game[settings.emu_mode % 3];
     case S_REBUILD:
         lv_snprintf(s, sizeof s, "%u songs", (unsigned)app_song_count());
@@ -74,6 +75,9 @@ static void change(int i, int dir)
         while (k < 4 && by_time[k] != settings.screen_off % 5)
             k++;
         settings.screen_off = by_time[(k + 5 + dir) % 5];
+        break;
+    case S_LOCKED:
+        settings.locked_keys = !settings.locked_keys;
         break;
     case S_GAME:
         settings.emu_mode = (uint8_t)((settings.emu_mode + 3 + dir) % 3);
@@ -128,11 +132,12 @@ static int key(uint32_t k)
 {
     switch (k) {
     case LV_KEY_UP:
-        sel = (sel + count() - 1) % count();
+    case LV_KEY_DOWN: {
+        uint32_t u = (uint32_t)sel;
+        pad_step(&u, (uint32_t)count(), k == LV_KEY_UP ? -1 : 1);
+        sel = (int)u;
         break;
-    case LV_KEY_DOWN:
-        sel = (sel + 1) % count();
-        break;
+    }
     case LV_KEY_LEFT:
         change(sel, -1);
         break;
@@ -158,6 +163,8 @@ static int key(uint32_t k)
             app_set_play_mode(before.play_mode);
         else if (sel == S_SCREEN)
             settings.screen_off = before.screen_off;
+        else if (sel == S_LOCKED)
+            settings.locked_keys = before.locked_keys;
         else if (sel == S_GAME)
             settings.emu_mode = before.emu_mode;
         else

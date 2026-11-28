@@ -104,6 +104,31 @@ int lv_port_key_down(void)
     return k != KEY_NONE && k != KEY_GAP;
 }
 
+int lv_port_key_now(void)
+{
+    int k = lv_port_script ? script_key() : key_ladder(adc_read(ADC_KEYS));
+    return k == KEY_GAP ? KEY_NONE : k;
+}
+
+/* A, B, Select and Start act once, when they go down: held, they repeat nothing (LVGL would
+ * send the key again every 100 ms after 400 ms, to whatever has the keys by then: Select's
+ * shuffle opened the play screen, and the same Select held made the song a favourite). The
+ * arrows repeat while held, but only where they were pressed: when the screen or the object
+ * with the keys changes under a held arrow, it goes quiet until it is let go. */
+static int once(int k)
+{
+    return k == KEY_A || k == KEY_B || k == KEY_SELECT || k == KEY_START;
+}
+
+static int held = KEY_NONE, given;
+static uint32_t held_t;
+static lv_obj_t *held_scr, *held_obj;
+
+int lv_port_key_repeat(void)
+{
+    return held != KEY_NONE && millis() - held_t >= 200;          /* (LVGL repeats after 400 ms) */
+}
+
 /* Debounced: a band must be read three times in a row (the callback runs every 10 ms) */
 static void keypad_read(lv_indev_t *indev, lv_indev_data_t *data)
 {
@@ -127,13 +152,28 @@ static void keypad_read(lv_indev_t *indev, lv_indev_data_t *data)
     }
     if (stable == 3 && k != KEY_GAP)
         cur = k;
+    if (!swallow && cur != KEY_NONE && cur == held) {
+        lv_group_t *g = lv_group_get_default();
+        if (once(cur) ? given : lv_screen_active() != held_scr || (g && lv_group_get_focused(g) != held_obj))
+            swallow = 1;                        /* already given, or not where it was pressed */
+    }
     if (swallow) {
         if (stable == 3 && k == KEY_NONE)
             swallow = 0;
         cur = KEY_NONE;
     }
-    if (cur != KEY_NONE)
+    if (cur != held) {                          /* a new press (or none): where it happens */
+        lv_group_t *g = lv_group_get_default();
+        held = cur;
+        held_t = millis();
+        given = 0;
+        held_scr = lv_screen_active();
+        held_obj = g ? lv_group_get_focused(g) : 0;
+    }
+    if (cur != KEY_NONE) {
         last = key_code(cur);
+        given = 1;
+    }
     data->key = last;
     data->state = cur != KEY_NONE && last ? LV_INDEV_STATE_PRESSED : LV_INDEV_STATE_RELEASED;
 }

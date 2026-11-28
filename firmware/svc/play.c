@@ -189,9 +189,11 @@ static void jump(uint32_t pos, uint32_t ms)
         state = PLAY_PLAYING;
 }
 
+/* Next and previous by hand go round the queue (after the last song, the first; before the
+ * first, the last), whatever the order; at its natural end the queue stops unless it repeats */
 void play_next(void)
 {
-    jump(q_pos + 1 < q_n || mode != PLAY_REPEAT ? q_pos + 1 : 0, 0);
+    jump(q_pos + 1 < q_n ? q_pos + 1 : 0, 0);
 }
 
 uint32_t play_next_track(void)
@@ -294,7 +296,7 @@ int play_restore(const struct play_snap *s)
 void play_prev(void)
 {
     /* the start of this track when it has played a little, else the one before */
-    jump(player_heard.time_ms > 3000 || !q_pos ? q_pos : q_pos - 1, 0);
+    jump(player_heard.time_ms > 3000 ? q_pos : q_pos ? q_pos - 1 : q_n - 1, 0);
 }
 
 void play_stop(void)

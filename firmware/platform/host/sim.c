@@ -9,6 +9,7 @@
  *     wheel <n>                                        n steps, negative = counter-clockwise
  *     wait <ms>
  *     push                                             the wheel pushed briefly: screen off / on
+ *     offnote <1|0>                                    the wheel held a second: "Powering off" shown, or gone
  *     shot <file.ppm>                                  the screen as a PPM picture
  *     text                                             the texts on the screen, one per line, to stdout
  *     bt <frame>                                       the made-up Bluetooth module says this (CP, CC, CA, CB...)
@@ -108,8 +109,8 @@ static void f_toggle(void)
 
 static void f_next(void)
 {
-    if (f_state && fq_pos + 1 < fq_n) {
-        fq_pos++;
+    if (f_state && fq_n) {
+        fq_pos = fq_pos + 1 < fq_n ? fq_pos + 1 : 0;
         f_t0 = millis();
         f_state = 1;
     }
@@ -118,8 +119,8 @@ static void f_next(void)
 static void f_prev(void)
 {
     if (f_state) {
-        if (fq_pos && millis() - f_t0 < 3000)
-            fq_pos--;
+        if (fq_n && millis() - f_t0 < 3000)
+            fq_pos = fq_pos ? fq_pos - 1 : fq_n - 1;
         f_t0 = millis();
         f_state = 1;
     }
@@ -130,7 +131,7 @@ static void f_volume(int v) { (void)v; }
 static void f_get(int *state, uint32_t *track, uint32_t *ms, uint32_t *len)
 {
     uint32_t t = f_state == 2 ? f_paused_at - f_t0 : millis() - f_t0;
-    if (f_state == 1 && t >= 180000)
+    if (f_state == 1 && t >= 180000 && fq_pos + 1 < fq_n)      /* (at its end the queue does not go round) */
         f_next();
     *state = f_state;
     *track = fq_n ? fq[fq_pos] : 0;
@@ -456,6 +457,9 @@ static int run_line(char *line)
     } else if (!strcmp(a, "wheel") && n == 2) {
         int steps = atoi(b);
         wheel(steps);
+        step(20);
+    } else if (!strcmp(a, "offnote") && n == 2) {      /* the wheel held a second: "Powering off" (1), let go (0) */
+        app_powering_off(atoi(b));
         step(20);
     } else if (!strcmp(a, "push") && n == 1) {  /* the wheel pushed briefly */
         screen_push();

@@ -8,6 +8,7 @@
 #include "bt_link.h"
 #include "btui.h"
 #include "lcd.h"
+#include "lv_port.h"
 
 #define DEPTH 6
 #define EDGE  (lcd_corner_inset(13) + 14) /* the top bar's first and last column, clear of the bezel's corners */
@@ -450,6 +451,21 @@ void pad_battery(unsigned millivolts, int charging)
     batt_pct = p;
     batt_charging = charging;
     pad_redraw();
+}
+
+int pad_step(uint32_t *sel, uint32_t n, int dir)
+{
+    uint32_t to;
+    if (n < 2)
+        return 0;
+    if (dir < 0)
+        to = *sel ? *sel - 1 : lv_port_key_repeat() ? 0 : n - 1;
+    else
+        to = *sel + 1 < n ? *sel + 1 : lv_port_key_repeat() ? n - 1 : 0;
+    if (to == *sel)
+        return 0;
+    *sel = to;
+    return 1;
 }
 
 /* A key's word as text: a picture by its name, nothing as "-" */

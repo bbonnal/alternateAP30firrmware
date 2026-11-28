@@ -14,6 +14,10 @@ int screen_lit(void);
 void screen_set(int on);
 void screen_push(void);                 /* the wheel pushed briefly: dark and locked (no key brings the light
                                          * back, only the next push), or lit again */
+/* While locked, with settings.locked_keys on: Left, Right and A (as LV_KEY_LEFT, _RIGHT, _ENTER)
+ * are given here once per press, debounced, and the screen stays dark (the car, the pocket) */
+extern void (*screen_locked_key)(uint32_t key);
+int screen_locked(void);
 void screen_activity(void);             /* something was used (the wheel): the time starts again */
 uint32_t screen_idle_ms(void);          /* since the last key or screen_activity() */
 const char *screen_timeout_name(void);  /* the setting, for the Settings list */

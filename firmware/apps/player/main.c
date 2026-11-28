@@ -346,6 +346,7 @@ int main(void)
     int last_depth = 1;
     uint32_t push_t = 0, push_from = 0, busy_t = millis();
     int pushed = -1;                            /* -1: not seen released yet (held since power-on) */
+    int off_note = 0;                           /* "Powering off" is shown */
 #ifdef PLAYER_AUTOPLAY                          /* tests: an album played, skipped, paused, by script */
     static const uint32_t album[4] = { PLAYER_AUTOPLAY, PLAYER_AUTOPLAY + 1, PLAYER_AUTOPLAY + 2, PLAYER_AUTOPLAY + 3 };
     dlog("auto: start %d", play_start(album, 4, 0));
@@ -365,7 +366,14 @@ int main(void)
     while (!to_loader && (!vbus() || !PLAYER_SECONDS || (int32_t)(t_end - millis()) > 0)) {
         if (!gpio_get(PIN_WHEEL_PUSH)) {
             push_t = millis();
-            if (pushed > 0 && millis() - push_from >= 30) {    /* a short push: locked and dark, or back */
+            if (off_note) {                     /* let go after the note: nothing, not even a lock */
+                off_note = 0;
+                app_powering_off(0);
+                if (screen_lit())
+                    lv_refr_now(NULL);
+                else
+                    lcd_backlight(0);
+            } else if (pushed > 0 && millis() - push_from >= 30) {    /* a short push: locked and dark, or back */
                 screen_push();
                 t_end = millis() + PLAYER_SECONDS * 1000u;
             }
@@ -373,6 +381,13 @@ int main(void)
         } else if (millis() - push_t > 1500) {
             off = 1;                            /* held: off */
             break;
+        } else if (pushed > 0 && !off_note && millis() - push_t > 1000) {
+            off_note = 1;                       /* held a second: said, for the half second left */
+            app_powering_off(1);
+            lv_refr_now(NULL);
+            lcd_sync();
+            if (!screen_lit())
+                lcd_backlight(1);
         }
         else if (!pushed) {
             pushed = 1;

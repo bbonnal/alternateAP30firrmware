@@ -170,12 +170,10 @@ static int a_key(uint32_t k)
     uint32_t id;
     switch (k) {
     case LV_KEY_UP:
-        if (asel)
-            asel--;
+        pad_step(&asel, an, -1);
         break;
     case LV_KEY_DOWN:
-        if (asel + 1 < an)
-            asel++;
+        pad_step(&asel, an, 1);
         break;
     case LV_KEY_LEFT:
         a_letter(-1);
@@ -335,28 +333,20 @@ static int al_key(uint32_t k)
 {
     switch (k) {
     case LV_KEY_UP:
-        if (lsel) {
-            lsel--;
+        if (pad_step(&lsel, ln, -1))
             l_load();
-        }
         break;
     case LV_KEY_DOWN:
-        if (lsel + 1 < ln) {
-            lsel++;
+        if (pad_step(&lsel, ln, 1))
             l_load();
-        }
         break;
-    case LV_KEY_LEFT:
-        if (rsel) {
-            rsel--;
+    case LV_KEY_LEFT:                           /* the songs go round: after the last, the first */
+        if (pad_step(&rsel, rn, -1))
             r_load();
-        }
         break;
     case LV_KEY_RIGHT:
-        if (rsel + 1 < rn) {
-            rsel++;
+        if (pad_step(&rsel, rn, 1))
             r_load();
-        }
         break;
     case LV_KEY_ENTER:
         al_play(rsel);

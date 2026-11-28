@@ -98,12 +98,18 @@ int main(void)
     CHECK(playing() == 12);
     play_next();
     CHECK(playing() == 13 && play_next_track() == 0xffffffffu);
-    play_next();                                /* nothing after the last one */
-    CHECK(playing() == 13);
-    track_ends();
+    track_ends();                               /* at its natural end the queue stops */
     play_service();
     play_get(&i);
     CHECK(i.state == PLAY_STOPPED);
+
+    /* next and previous by hand go round: after the last the first, before the first the last */
+    play_start(q, 4, 3);
+    play_next();
+    CHECK(playing() == 10);
+    player_heard.time_ms = 0;
+    play_prev();
+    CHECK(playing() == 13);
 
     /* previous: the start of this track after 3 s, else the one before */
     play_start(q, 4, 2);

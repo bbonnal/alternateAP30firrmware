@@ -76,7 +76,7 @@ def test_home(tmp_path, image):
 
 def test_artists_and_letters(tmp_path, image):
     out = sim(tmp_path, image, "key A\npad\nkey RIGHT\npad\nkey RIGHT\npad\nkey RIGHT\npad\nkey LEFT\npad\nkey LEFT\npad\nkey LEFT\npad\n"
-              "key DOWN\nkey DOWN\nkey DOWN\npad\nkey UP\npad\nkey B\npad\n")
+              "key DOWN\nkey DOWN\nkey DOWN\npad\nkey UP\npad\nkey B\npad\nkey A\nkey DOWN 1000\npad\n")
     page, _, keys, shows = pad(out[0])
     assert page == "artists" and keys == "keys: A=Open B=Back SELECT=(shuffle)"
     assert shows == "letter A (none before, B after); 1 of 3; [Abba] Bach / Zappa /"
@@ -86,9 +86,10 @@ def test_artists_and_letters(tmp_path, image):
     assert pad(out[4])[3].startswith("letter B (A before, Z after); 2 of 3;")
     assert pad(out[5])[3].startswith("letter A (none before, B after); 1 of 3;")
     assert pad(out[6])[3].startswith("letter A (none before, B after); 1 of 3;")
-    assert pad(out[7])[3].startswith("letter Z (B before, none after); 3 of 3;")       # down stops at the last artist
-    assert pad(out[8])[3].startswith("letter B (A before, Z after); 2 of 3;")
+    assert pad(out[7])[3].startswith("letter A (none before, B after); 1 of 3;")       # down from the last: round to the first
+    assert pad(out[8])[3].startswith("letter Z (B before, none after); 3 of 3;")       # up from the first: the last
     assert pad(out[9])[0] == "home"
+    assert pad(out[10])[3].startswith("letter Z (B before, none after); 3 of 3;")      # held: it stops at the last, not round
 
 
 def test_albums_beside_songs(tmp_path, image):
@@ -98,15 +99,15 @@ def test_albums_beside_songs(tmp_path, image):
     page, _, keys, shows = pad(out[0])
     assert page == "albums" and keys == "keys: A=(play) B=Back SELECT=Whole album"
     assert shows == "Bach; album 1 of 2; song 1 of 3; albums: [Cantatas] Suites / ; songs: [1 Wachet auf] 2 Jesu / 3 Ich habe genug /"
-    assert "song 3 of 3" in pad(out[1])[3] and "[3 Ich habe genug]" in pad(out[1])[3]   # right stops at the last song
-    assert "song 2 of 3" in pad(out[2])[3]
+    assert "song 1 of 3" in pad(out[1])[3] and "[1 Wachet auf]" in pad(out[1])[3]   # right after the last song: the first
+    assert "song 3 of 3" in pad(out[2])[3]                      # left before the first: the last
     assert "album 2 of 2; song 1 of 2" in pad(out[3])[3] and "[Suites]" in pad(out[3])[3] and "[1 Air]" in pad(out[3])[3]
-    assert "album 2 of 2; song 2 of 2" in pad(out[4])[3]        # down stops at the last album
-    assert "| Badinerie" in out[5] and "| 2/2" in out[5]         # A: that song, the album as the queue
-    assert pad(out[6])[0] == "albums" and "song 2 of 2" in pad(out[6])[3]       # B on the play screen: back here, as it was
-    assert pad(out[6])[1].startswith("top: > Badinerie")        # ... and the top bar says what plays
-    assert "| Air" in out[7] and "| 1/2" in out[7]               # Select: the whole album from its first song
-    assert "album 1 of 2; song 1 of 3" in pad(out[8])[3]
+    assert "album 1 of 2; song 2 of 3" in pad(out[4])[3]        # down from the last album: the first
+    assert "| Jesu" in out[5] and "| 2/3" in out[5]              # A: that song, the album as the queue
+    assert pad(out[6])[0] == "albums" and "song 2 of 3" in pad(out[6])[3]       # B on the play screen: back here, as it was
+    assert pad(out[6])[1].startswith("top: > Jesu")             # ... and the top bar says what plays
+    assert "| Wachet auf" in out[7] and "| 1/3" in out[7]        # Select: the whole album from its first song
+    assert "album 2 of 2; song 1 of 2" in pad(out[8])[3]
     assert pad(out[9])[0] == "home"
 
 
@@ -146,7 +147,8 @@ def test_settings_page(tmp_path, image):
               "key RIGHT\nkey DOWN\nkey A\nkey DOWN\nkey LEFT\npad\nkey UP\nkey UP\nkey UP\npad\nkey B\npad\nkey UP\nkey LEFT\nkey A\ntext\nkey B\npad\n")
     page, _, keys, shows = pad(out[0])
     assert page == "settings" and keys == "keys: A=- B=Back SELECT=As it was"
-    assert shows.startswith("[Browse music by=Artists] Play order=In order / Screen off after=30 s / Game picture=Fit /")
+    assert shows.startswith("[Browse music by=Artists] Play order=In order / Screen off after=30 s / Keys when locked=Asleep / "
+                            "Game picture=Fit /")
     assert "[Browse music by=Albums]" in pad(out[1])[3]
     assert "[Browse music by=Folders]" in pad(out[2])[3]        # left from the first: round to the last
     assert "[Browse music by=Artists]" in pad(out[3])[3]        # Select: as it was when the page was opened
@@ -156,6 +158,38 @@ def test_settings_page(tmp_path, image):
     assert pad(out[6])[0] == "home" and "A=Albums" in pad(out[6])[3]
     assert "| Cantatas" in out[7] and "| Suites" in out[7]      # Music now opens the list of all albums
     assert pad(out[8])[0] == "home"                             # B at its top: Home
+
+
+def test_held_keys_act_once(tmp_path, image):
+    # A, B, Select and Start act when they go down, once: held, nothing reaches the screen that comes next
+    out = sim(tmp_path, image, "key SELECT 1500\nwait 300\ntext\nkey B 1500\npad\nkey B\nwait 300\ntext\nkey B\n"
+              "key A 1500\npad\nkey B\nkey START 1500\nwait 300\ntext\n")
+    assert "| Now playing" in out[0] and "| Shuffle" in out[0]  # Select held on Home: shuffled, and nothing more
+    assert pad(out[1])[0] == "home"                             # B held on the play screen: back once, Favourites not opened
+    assert "| Favourites" in out[2] and "| Nothing here" in out[2]     # ... and the song was not made a favourite
+    assert pad(out[3])[0] == "artists" and "1 of 3" in pad(out[3])[3]  # A held: the artists, no artist opened
+    assert "| Shuffle" in out[4]                                # Start held: the play screen, its order not stepped
+
+
+def test_next_goes_round_the_album(tmp_path, image):
+    # on the play screen: after the album's last song its first, before its first its last
+    out = sim(tmp_path, image, "key A\nkey DOWN\nkey A\nkey LEFT\nkey A\nwait 300\ntext\nkey RIGHT\nwait 300\ntext\n"
+              "key LEFT\nwait 300\ntext\nkey RIGHT 1500\nwait 300\ntext\n")
+    assert "| Ich habe genug" in out[0] and "| 3/3" in out[0]
+    assert "| Wachet auf" in out[1] and "| 1/3" in out[1]
+    assert "| Ich habe genug" in out[2] and "| 3/3" in out[2]
+    assert "| Wachet auf" in out[3] and "| 1/3" in out[3]       # held: one song, not round and round
+
+
+def test_keys_when_locked(tmp_path, image):
+    play = "key A\nkey DOWN\nkey A\nkey A\nwait 300\n"            # Bach's Cantatas from its first song
+    locked = "push\nkey RIGHT\nkey RIGHT\nkey A\nwait 100\npush\nwait 300\ntext\n"
+    settings = "key DOWN\nkey RIGHT\nkey RIGHT\nkey A\nkey DOWN\nkey DOWN\nkey DOWN\nkey RIGHT\npad\nkey B\nkey B\n"
+    out = sim(tmp_path, image, play + locked + "key B\nkey B\nkey B\n" + settings + "key START\nwait 300\ntext\n" + locked)
+    assert "| Wachet auf" in out[0] and "| A: pause    SELECT: favourite" in out[0]     # asleep: the keys did nothing
+    assert "[Keys when locked=Skip, pause]" in pad(out[1])[3]
+    assert "| Wachet auf" in out[2]
+    assert "| Ich habe genug" in out[3] and "| 3/3" in out[3] and any(x.startswith("| Paused") for x in out[3])  # next twice, paused, dark meanwhile
 
 
 def test_memory_given_back(tmp_path, image):

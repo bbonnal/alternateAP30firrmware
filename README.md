@@ -52,10 +52,11 @@ Known limits:
 
 | Where | Keys |
 |---|---|
-| Everywhere | **Wheel:** volume. **Wheel pushed briefly:** lock the screen, or unlock it. **Wheel held 1.5 s:** off. **Start:** go to what is playing |
+| Everywhere | **Wheel:** volume. **Wheel pushed briefly:** lock the screen, or unlock it. **Wheel held 1.5 s:** off ("Powering off" shows after 1 s; let go then and it stays on). **Start:** go to what is playing. A, B, Select and Start act once when pressed; holding them does nothing more |
+| Screen locked | Nothing, or with **Settings → Keys when locked → Skip, pause**: Left / Right previous and next song, A pause, the screen staying dark |
 | Home | D-pad moves between the tiles. The bar at the bottom says what A, B and Select do on the tile you are on |
-| Lists | Up / Down move, Left / Right jump by letter, A opens, B goes back |
-| Now playing | Left / Right previous and next song, Up / Down 10 s forwards and back, A pause, Select favourite, Start changes the play order |
+| Lists | Up / Down move (past the end, round to the start; held, they stop at the end), Left / Right jump by letter, A opens, B goes back |
+| Now playing | Left / Right previous and next song (round the queue: after the last song, the first), Up / Down 10 s forwards and back, A pause, Select favourite, Start changes the play order |
 | Games | The keys as on the console, one at a time. Wheel: volume. Wheel pushed: menu |
 
 ## Installing it for the first time

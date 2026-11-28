@@ -415,8 +415,22 @@ static void on_tracks(const uint32_t *ids, uint32_t n, uint32_t at)
     app_tick();
 }
 
+/* The screen locked, settings.locked_keys on: skip and pause without light (ui/screen.h) */
+static void locked_key(uint32_t key)
+{
+    if (!app_player)
+        return;
+    if (key == LV_KEY_LEFT)
+        app_player->prev();
+    else if (key == LV_KEY_RIGHT)
+        app_player->next();
+    else if (key == LV_KEY_ENTER)
+        app_player->toggle();
+}
+
 void app_start(int library_ok)
 {
+    screen_locked_key = locked_key;
     files_on_file = on_file;
     files_on_tracks = on_tracks;
     vl_on_key = on_key;
@@ -457,6 +471,30 @@ static void on_key(uint32_t key)
 {
     if (key == LV_KEY_HOME)
         to_playing();
+}
+
+/* "Powering off" over whatever is shown, in an orange frame: the wheel has been held long enough
+ * that letting go now still keeps the player on, a moment longer switches it off */
+void app_powering_off(int on)
+{
+    static lv_obj_t *note;
+    if (on && !note) {
+        note = lv_label_create(lv_layer_top());
+        lv_label_set_text(note, "Powering off");
+        lv_obj_set_style_text_font(note, &ap30_font_20, 0);
+        lv_obj_set_style_text_color(note, lv_color_hex(P_ACCENT), 0);
+        lv_obj_set_style_bg_color(note, lv_color_hex(P_BG), 0);
+        lv_obj_set_style_bg_opa(note, LV_OPA_COVER, 0);
+        lv_obj_set_style_border_color(note, lv_color_hex(P_ACCENT), 0);
+        lv_obj_set_style_border_width(note, 2, 0);
+        lv_obj_set_style_radius(note, 10, 0);
+        lv_obj_set_style_pad_hor(note, 18, 0);
+        lv_obj_set_style_pad_ver(note, 10, 0);
+        lv_obj_center(note);
+    } else if (!on && note) {
+        lv_obj_delete(note);
+        note = 0;
+    }
 }
 
 void app_say(const char *text)

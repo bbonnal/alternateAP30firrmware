@@ -331,11 +331,13 @@ void np_message(const char *text)
 static void on_key(lv_event_t *e)
 {
     switch (lv_event_get_key(e)) {
-    case LV_KEY_LEFT:
-        app_player->prev();
+    case LV_KEY_LEFT:                           /* a song a press: held, the queue does not race round */
+        if (!lv_port_key_repeat())
+            app_player->prev();
         break;
     case LV_KEY_RIGHT:
-        app_player->next();
+        if (!lv_port_key_repeat())
+            app_player->next();
         break;
     case LV_KEY_UP:
         if (app_player->seek)

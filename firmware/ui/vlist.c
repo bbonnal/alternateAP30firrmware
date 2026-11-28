@@ -146,10 +146,12 @@ static void move(int d)
     uint32_t n = l->src.count(&l->src);
     if (!n)
         return;
-    if (d < 0)
-        l->sel = l->sel >= (uint32_t)-d ? l->sel - (uint32_t)-d : (d == -1 ? n - 1 : 0);
+    if (d == 1 || d == -1)                      /* round on a fresh press, not while held (ui/pad.h) */
+        pad_step(&l->sel, n, d);
+    else if (d < 0)
+        l->sel = l->sel >= (uint32_t)-d ? l->sel - (uint32_t)-d : 0;
     else
-        l->sel = l->sel + (uint32_t)d < n ? l->sel + (uint32_t)d : (d == 1 ? 0 : n - 1);
+        l->sel = l->sel + (uint32_t)d < n ? l->sel + (uint32_t)d : n - 1;
     refresh();
 }
 

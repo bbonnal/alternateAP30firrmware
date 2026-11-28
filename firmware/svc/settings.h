@@ -17,7 +17,9 @@ struct settings {
     uint8_t browse;             /* what Home's Music tile opens: 0 artists, 1 albums, 2 songs, 3 genres, 4 folders */
     uint8_t bt_on;              /* Bluetooth was left switched on: it comes back by itself at the next start */
     int8_t eq_gain[10];         /* the user's own curve: dB for each of its ten bands */
-    uint8_t reserved[2];        /* 0; new settings take their place (0 must be a sound default) */
+    uint8_t locked_keys;        /* ui/screen.c: 0 the keys sleep while the screen is locked; 1 Left / Right / A
+                                 * skip and pause there, the screen staying dark */
+    uint8_t reserved[1];        /* 0; new settings take their place (0 must be a sound default) */
 };
 
 extern struct settings settings;        /* the defaults until settings_load() */

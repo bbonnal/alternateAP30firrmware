@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
  * SPDX-FileCopyrightText: 2026 alternateAP30firmware contributors */
 #include "screen.h"
+#include "board_ap30.h"
 #include "lv_port.h"
 #include "settings.h"
 
@@ -11,6 +12,7 @@ static const char *const names[] = { "30 s", "1 min", "5 min", "Never", "15 s" }
 #define WAKE_MS 30              /* a key must be down this long to bring the light back */
 
 void (*screen_light)(int on);
+void (*screen_locked_key)(uint32_t key);
 static int lit = 1, locked;
 static uint32_t last, down_since, polled;
 static int was_down;
@@ -23,6 +25,11 @@ const char *screen_timeout_name(void)
 void screen_timeout_next(void)
 {
     settings.screen_off = (uint8_t)((settings.screen_off + 1) % CHOICES);
+}
+
+int screen_locked(void)
+{
+    return !lit && locked;
 }
 
 int screen_lit(void)
@@ -61,6 +68,31 @@ void screen_push(void)
     locked = lock;
 }
 
+/* Locked: a key read the same three times in a row (30 ms) counts, once, and only after the
+ * keys were free (two keys at once read as another key on the ladder: never a press) */
+static void locked_keys(void)
+{
+    static int cand = KEY_NONE, n, cur = KEY_NONE;
+    int k = lv_port_key_now();
+    if (k != cand) {
+        cand = k;
+        n = 0;
+        return;
+    }
+    if (++n != 3)
+        return;
+    int was = cur;
+    cur = k;
+    if (was != KEY_NONE || k == KEY_NONE || !settings.locked_keys || !screen_locked_key)
+        return;
+    if (k == KEY_LEFT)
+        screen_locked_key(LV_KEY_LEFT);
+    else if (k == KEY_RIGHT)
+        screen_locked_key(LV_KEY_RIGHT);
+    else if (k == KEY_A)
+        screen_locked_key(LV_KEY_ENTER);
+}
+
 int screen_service(void)
 {
     uint32_t now = lv_tick_get();
@@ -79,5 +111,7 @@ int screen_service(void)
             screen_set(0);
     } else if (!locked && down && now - down_since >= WAKE_MS)
         screen_set(1);
+    else if (locked)
+        locked_keys();
     return lit;
 }

@@ -54,5 +54,6 @@ void app_open_settings(void);
 void app_shuffle_all(void);
 void app_rebuild_library(void);         /* the index made again: by its own application, on the device */
 void app_say(const char *text);         /* a message on whichever screen is shown */
+void app_powering_off(int on);          /* "Powering off" over every screen (1), or gone again (0) */
 
 #endif

@@ -77,6 +77,9 @@ void pad_paint_keys(lv_layer_t *l, const struct pad_hints *h, const char *messag
 void pad_on_change(void (*fn)(void));                   /* (three at most) */
 void pad_describe(char *out, uint32_t max);             /* the page on top and the bars (tests) */
 const char *pad_word(const char *w);                    /* a key's word as text (tests) */
+/* The mark in a list of n moved one place (dir -1 or 1): past an end it goes round to the other
+ * end on a fresh press, and stops there while the key is held. 1: it moved */
+int pad_step(uint32_t *sel, uint32_t n, int dir);
 
 /* ---- drawing, for the pages ---- */
 void pad_fill(lv_layer_t *l, int x, int y, int w, int h, uint32_t colour, int radius);

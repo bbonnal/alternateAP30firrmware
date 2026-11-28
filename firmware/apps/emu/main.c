@@ -496,9 +496,19 @@ static int wheel_take(void)
     return n;
 }
 
+/* A key already down when the game starts (the A that chose it) or when its menu closes (the A
+ * of "Back to the game") is not the game's: the keys count again once all of them were free */
+static int keys_wait_free = 1;
+
 static uint8_t keys_now(void)
 {
-    switch (ladder_now()) {
+    int k = ladder_now();
+    if (keys_wait_free) {
+        if (k != KEY_NONE || key_ladder(adc_read(ADC_KEYS)) != KEY_NONE)
+            return 0;                           /* (ladder_now() lags a frame behind the keys) */
+        keys_wait_free = 0;
+    }
+    switch (k) {
     case KEY_RIGHT:  return GBE_RIGHT;
     case KEY_LEFT:   return GBE_LEFT;
     case KEY_UP:     return GBE_UP;
@@ -718,6 +728,7 @@ int main(void)
             snd_resume();
             if (leave)
                 break;
+            keys_wait_free = 1;
             push_t = millis();
             next = ticks();                     /* the game takes up where it was: no catching up */
         }
