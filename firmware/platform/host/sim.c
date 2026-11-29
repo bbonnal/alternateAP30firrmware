@@ -36,6 +36,8 @@
 #include "lvgl.h"
 #include "screen.h"
 #include "settings.h"
+#include "stats.h"
+#include "diagpage.h"
 #include "fat.h"
 #include "host_port.h"
 #include "libopen.h"
@@ -434,6 +436,35 @@ static int shot(const char *path)
     return fclose(f);
 }
 
+/* Diagnostics' readings: a battery on its own, the key held, the rest as on the device */
+static void f_diag(struct diag_in *d)
+{
+    *d = (struct diag_in){ .mv = 3850, .key = key_down, .raw = key_down == KEY_NONE ? 1023 : 300, .card_slot = 1, .card_ok = 1,
+                           .card_mib = 30436, .grf = { 1, 0x20, 0x40 }, .mhz = 200, .dma = 1, .tries = 1 };
+}
+
+/* "stats demo": counts of a few weeks and a battery 7 h 20 into a charge, to look at */
+static void stats_demo(void)
+{
+    static const uint32_t t[ST_TIMES] = { 412345, 251020, 120400, 190777, 140321, 40211, 98012, 60122, 30400 };
+    static const uint32_t n[SN_COUNTS] = { 57, 1834, 23410, 6021, 33, 12 };
+    memcpy(stats.t, t, sizeof t);
+    memcpy(stats.n, n, sizeof n);
+    stats.log_step = 240;
+    stats.log_n = 110;
+    for (int i = 0; i < stats.log_n; i++) {     /* a quick first drop, a long plateau, a knee */
+        int mv = 4150 - i * 5 - (i < 10 ? i * 6 : 60) - (i > 95 ? (i - 95) * (i - 95) : 0) + (i * 37 % 11) - 5;
+        stats.log[i] = (uint16_t)mv;
+        if (mv > stats.cyc_max_mv)
+            stats.cyc_max_mv = (uint16_t)mv;
+    }
+    stats.cyc_on = 26400;
+    stats.cyc_play = 15900;
+    stats.prev_on = 50520;
+    stats.prev_first_mv = 4146;
+    stats.prev_last_mv = 3415;
+}
+
 static int run_line(char *line)
 {
     char a[64] = "", b[256] = "";
@@ -512,6 +543,9 @@ static int run_line(char *line)
         eqf_track((uint32_t)v);
         step(600);
     } else if (!strcmp(a, "bt") && n == 2 && use_app > 0 && !m_script(b)) {
+        step(20);
+    } else if (!strcmp(a, "stats") && n == 2 && !strcmp(b, "demo")) {
+        stats_demo();
         step(20);
     } else if (!strcmp(a, "shot") && n == 2) {
         if (shot(b))
@@ -615,6 +649,7 @@ int main(int argc, char **argv)
         use_app = 1;
         app_player = &fake_player;
         app_bt = &fake_bt;
+        diag_read = f_diag;
         app_loader = f_loader;
         eqf_target(&eq_ctl_seq, &eq_ctl);
         app_eq = f_eq;

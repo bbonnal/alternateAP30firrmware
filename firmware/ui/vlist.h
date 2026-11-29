@@ -22,6 +22,7 @@ struct vl_source {
      * 0 for what comes before the letters), never smaller for a later item. Left and Right then
      * jump from one section to the next instead of a page. */
     uint32_t (*section)(const struct vl_source *s, uint32_t i);
+    const char *select;                 /* optional: what Select does here, in the key bar (vl_on_key does it) */
 };
 
 void vl_init(void);                     /* builds the screen */
@@ -35,6 +36,7 @@ extern void (*vl_on_key)(uint32_t key); /* keys the list does not use (Start, Se
 extern void (*vl_on_root)(void);        /* B brought the lists back to the first one (or was pressed there) */
 void vl_focus(void);                    /* shows the lists again and gives them the keys */
 int vl_depth(void);
+const struct vl_source *vl_top(void);   /* the list shown (a copy of its source), or 0 */
 uint32_t vl_selected(void);
 
 #endif

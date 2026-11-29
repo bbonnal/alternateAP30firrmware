@@ -14,7 +14,7 @@ struct settings {
     uint8_t screen_off;         /* ui/screen.c: 0 30 s, 1 1 min, 2 5 min, 3 never, 4 15 s */
     uint8_t eq_preset;          /* svc/eq.h: eq_presets[], 0 off; eq_preset_count: the user's own curve */
     int8_t eq_gain5[5];         /* (the five-band curve of before 2026-11-22: no longer read) */
-    uint8_t browse;             /* what Home's Music tile opens: 0 artists, 1 albums, 2 songs, 3 genres, 4 folders */
+    uint8_t browse;             /* (what Home's Music tile opened before 2026-11-29: no longer read) */
     uint8_t bt_on;              /* Bluetooth was left switched on: it comes back by itself at the next start */
     int8_t eq_gain[10];         /* the user's own curve: dB for each of its ten bands */
     uint8_t locked_keys;        /* ui/screen.c: 0 the keys sleep while the screen is locked; 1 Left / Right / A

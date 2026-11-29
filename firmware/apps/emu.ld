@@ -35,6 +35,7 @@ SECTIONS
         _sbss = .;
         *(.bss*)
         *(COMMON)
+        *(.screenram)       /* (the player's tables outside its BSS: here in it, cleared) */
         . = ALIGN(4);
         _ebss = .;
     } > RAM

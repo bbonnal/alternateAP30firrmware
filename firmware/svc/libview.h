@@ -11,18 +11,15 @@
 #include <stdint.h>
 
 /* (Renamed from lv_ to lbv_ in this port: LVGL owns the lv_ prefix.)
- * The lists; param: the artist, the year, the genre or the album of the list */
+ * The lists; param: the artist or the album of the list */
 enum {
     LBV_ARTISTS = 1,     /* artists: their index */
     LBV_ARTIST_ALBUMS,   /* the albums of artist param */
-    LBV_ALBUMS,          /* all the albums */
-    LBV_YEARS,           /* the years of the albums (the year itself; 0, no year, last) */
-    LBV_YEAR_ALBUMS,     /* the albums of year param */
-    LBV_GENRES,          /* genres */
-    LBV_GENRE_ALBUMS,    /* the albums of genre param */
     LBV_TRACKS,          /* the tracks of album param */
-    LBV_SONGS,           /* all the tracks, by title */
+    LBV_SONGS,           /* all the tracks, by title (Home's shuffle of everything) */
 };
+/* (This port shows the music by artist only: the lists of all the albums, of the years and of
+ * the genres went on 2026-11-29, with their tables.) */
 
 /* After lib_open(): what can be shown worked out. card_in: the card whose tracks the index
  * holds is in (lbv_card_serial() tells which). 0, or -1 (a read failed, or more of something

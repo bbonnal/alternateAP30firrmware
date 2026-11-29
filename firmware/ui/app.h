@@ -5,7 +5,7 @@
 
 #include <stdint.h>
 
-/* The application's screens: the home list and, below it, the library. library_ok: the index
+/* The application's screens: the pages of ui/pad.h and the lists of ui/vlist.c. library_ok: the index
  * is open (svc_library_open() returned 0). */
 void app_start(int library_ok);
 void app_wheel(int steps);
@@ -13,7 +13,6 @@ extern int app_volume;
 extern const char *app_build;          /* shown in Settings (the platform sets it) */
 /* Set by the platform: leaves this application and starts another one of the container */
 extern void (*app_launch)(const char *app, const char *arg);
-void app_diagnostics(void);              /* keys, pins, registers: its own application, and back */
 void app_usb_disk(void);                /* the player as a USB disk (its own application), and back */
 extern void (*app_loader)(void);        /* leave for the loader's USB mode (new firmware); 0: not offered */
 
@@ -43,10 +42,9 @@ void app_tick(void);            /* twice a second or so: the status line */
 #define APP_IDS 512
 uint32_t *app_ids(void);                /* room for a queue of APP_IDS tracks */
 void app_play(const uint32_t *ids, uint32_t n, uint32_t at);    /* starts it and shows the play screen, or says why not */
-uint32_t app_lib_section(int list, uint32_t param, uint32_t i);  /* the initial an item is sorted under */
+uint32_t app_artist_section(uint32_t i);   /* the initial artist i is sorted under */
 uint32_t app_song_count(void);
-const char *app_browse_name(void);      /* how the music is browsed (a setting): "Artists", ... */
-void app_open_browse(void);
+void app_open_artists(void);
 void app_open_favourites(void);
 void app_open_bluetooth(void);
 void app_open_games(void);

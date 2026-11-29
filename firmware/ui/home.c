@@ -93,7 +93,7 @@ static void paint(lv_layer_t *l)
 static void hints(struct pad_hints *h)
 {
     if (sel == T_MUSIC) {
-        h->a = app_browse_name();
+        h->a = "Artists";
         h->b = "Favourites";
         h->select = PAD_I_SHUFFLE;
     } else {
@@ -132,7 +132,7 @@ static int key(uint32_t k)
         break;
     case LV_KEY_ENTER:
         if (sel == T_MUSIC)
-            app_open_browse();
+            app_open_artists();
         else if (sel == T_BT)
             app_open_bluetooth();
         else if (sel == T_GAMES)
@@ -164,7 +164,7 @@ static int key(uint32_t k)
 static void describe(char *out, uint32_t max)
 {
     lv_snprintf(out, max, "mark on %s; Music: %u songs, A=%s B=Favourites", sel == T_MUSIC ? "Music" : tile_name(sel),
-                (unsigned)app_song_count(), app_browse_name());
+                (unsigned)app_song_count(), "Artists");
 }
 
 static const struct pad_page page = { "home", paint, key, hints, describe, 0 };

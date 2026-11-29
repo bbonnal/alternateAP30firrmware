@@ -7,8 +7,9 @@
  * it is on a card that is not in, or when it is the card's copy of the track just before or
  * after it in its album (TRKS order: album, disc, number, file name, volume): the same disc,
  * number and title (the file names when a title is empty) on the two volumes. An album shows
- * when one of its tracks does; an artist or a genre when one of its albums does. The tables are
- * in the screens' RAM (.screenram, not the BSS). */
+ * when one of its tracks does; an artist when one of its albums does. The tables are in the
+ * screens' RAM (.screenram, not the BSS). Only the artists' lists, an album's tracks and all the
+ * songs are kept in this port (no lists of all the albums, of the years, of the genres). */
 #include "libview.h"
 #include "library.h"
 
@@ -21,27 +22,18 @@
 #define MAX_TRACKS  24576u                      /* (libbuild.c's) */
 #define MAX_ALBUMS  24576u
 #define MAX_ARTISTS 8192u
-#define MAX_GENRES  2048u
-#define MAX_YEARS   256u
-#define MAX_LIST    2048u                       /* the albums of a year or of a genre */
 
 static uint8_t hid[MAX_TRACKS / 8] LV_RAM;      /* tracks hidden */
 static uint8_t svis[MAX_TRACKS / 8] LV_RAM;     /* SONG's places shown */
 static uint8_t avis[MAX_ALBUMS / 8] LV_RAM;
 static uint8_t rvis[MAX_ARTISTS / 8] LV_RAM;
-static uint8_t gvis[MAX_GENRES / 8] LV_RAM;
 static uint16_t spre[MAX_TRACKS / 64] LV_RAM;   /* the shown before each block of 64 */
-static uint16_t apre[MAX_ALBUMS / 64] LV_RAM;
 static uint16_t rpre[MAX_ARTISTS / 64] LV_RAM;
-static uint16_t gpre[MAX_GENRES / 64] LV_RAM;
-static uint16_t years[MAX_YEARS] LV_RAM;
-static uint16_t list[MAX_LIST] LV_RAM;          /* the last list of a year or a genre */
 
 static struct {
-    int ready, list_kind;
-    uint32_t list_param, list_n;
-    uint32_t ntr, nal, nar, ngen, nyears;
-    uint32_t vis_songs, vis_albums, vis_artists, vis_genres;
+    int ready;
+    uint32_t ntr, nal, nar;
+    uint32_t vis_songs, vis_artists;
 } lv;
 
 void (*lbv_yield)(void);
@@ -117,7 +109,6 @@ uint32_t lbv_card_serial(void)
 void lbv_reset(void)
 {
     lv.ready = 0;
-    lv.list_kind = -1;
 }
 
 int lbv_ready(void)
@@ -130,8 +121,7 @@ static int setup(int card_in)
     lv.ntr = lib_count(LIB_TRACKS);
     lv.nal = lib_count(LIB_ALBUMS);
     lv.nar = lib_count(LIB_ARTISTS);
-    lv.ngen = lib_count(LIB_GENRES);
-    if (lv.ntr > MAX_TRACKS || lv.nal > MAX_ALBUMS || lv.nar > MAX_ARTISTS || lv.ngen > MAX_GENRES)
+    if (lv.ntr > MAX_TRACKS || lv.nal > MAX_ALBUMS || lv.nar > MAX_ARTISTS)
         return -1;
     uint32_t v, s, n, on_card = 0;
     for (uint32_t i = 0; !lib_volume(i, &v, &s, &n); i++)
@@ -174,21 +164,6 @@ static int setup(int card_in)
                 break;
             }
     }
-    fill(gvis, lv.ngen, 0);
-    for (uint32_t i = 0; i < lv.ngen; i++) {
-        struct lib_genre g;
-        if (lib_genre(i, &g))
-            return -1;
-        for (uint32_t k = 0; k < g.albums; k++) {
-            uint32_t al;
-            if (lib_genre_album(&g, k, &al))
-                return -1;
-            if (al < lv.nal && bit(avis, al)) {
-                set(gvis, i);
-                break;
-            }
-        }
-    }
     fill(svis, lv.ntr, 1);
     if (on_card)
         for (uint32_t p = 0; p < lv.ntr; p++) {
@@ -198,25 +173,8 @@ static int setup(int card_in)
             if (bit(hid, t))
                 svis[p / 8] &= (uint8_t)~(1 << (p % 8));
         }
-    lv.nyears = 0;                              /* the years: ascending, 0 last */
-    for (uint32_t i = 0; i < lv.nal; i++) {
-        struct lib_album a;
-        if (!bit(avis, i) || lib_album(i, &a))
-            continue;
-        uint32_t y = a.year, at = 0;
-        while (at < lv.nyears && (years[at] ? years[at] : 0x10000u) < (y ? y : 0x10000u))
-            at++;
-        if ((at < lv.nyears && years[at] == y) || lv.nyears == MAX_YEARS)
-            continue;
-        for (uint32_t k = lv.nyears; k > at; k--)
-            years[k] = years[k - 1];
-        years[at] = (uint16_t)y;
-        lv.nyears++;
-    }
     lv.vis_songs = prefix(svis, spre, lv.ntr);
-    lv.vis_albums = prefix(avis, apre, lv.nal);
     lv.vis_artists = prefix(rvis, rpre, lv.nar);
-    lv.vis_genres = prefix(gvis, gpre, lv.ngen);
     return 0;
 }
 
@@ -226,40 +184,6 @@ int lbv_setup(int card_in)
     if (setup(card_in))
         return -1;
     lv.ready = 1;
-    return 0;
-}
-
-/* The albums of a year or a genre, into list (kept for the next calls) */
-static int make_list(int kind, uint32_t param)
-{
-    if (lv.list_kind == kind && lv.list_param == param)
-        return 0;
-    lv.list_kind = -1;
-    lv.list_n = 0;
-    if (kind == LBV_YEAR_ALBUMS) {
-        for (uint32_t i = 0; i < lv.nal && lv.list_n < MAX_LIST; i++) {
-            struct lib_album a;
-            if (!bit(avis, i))
-                continue;
-            if (lib_album(i, &a))
-                return -1;
-            if (a.year == param)
-                list[lv.list_n++] = (uint16_t)i;
-        }
-    } else {
-        struct lib_genre g;
-        if (param >= lv.ngen || lib_genre(param, &g))
-            return -1;
-        for (uint32_t k = 0; k < g.albums && lv.list_n < MAX_LIST; k++) {
-            uint32_t al;
-            if (lib_genre_album(&g, k, &al))
-                return -1;
-            if (al < lv.nal && bit(avis, al))
-                list[lv.list_n++] = (uint16_t)al;
-        }
-    }
-    lv.list_kind = kind;
-    lv.list_param = param;
     return 0;
 }
 
@@ -290,12 +214,6 @@ uint32_t lbv_count(int kind, uint32_t param)
     switch (kind) {
     case LBV_ARTISTS:
         return lv.vis_artists;
-    case LBV_ALBUMS:
-        return lv.vis_albums;
-    case LBV_YEARS:
-        return lv.nyears;
-    case LBV_GENRES:
-        return lv.vis_genres;
     case LBV_SONGS:
         return lv.vis_songs;
     case LBV_ARTIST_ALBUMS: {
@@ -308,9 +226,6 @@ uint32_t lbv_count(int kind, uint32_t param)
         return param < lv.nal && !lib_album(param, &a) ?
                range_count(hid, 0, a.first_track, a.tracks, lv.ntr) : 0;
     }
-    case LBV_YEAR_ALBUMS:
-    case LBV_GENRE_ALBUMS:
-        return make_list(kind, param) ? 0 : lv.list_n;
     }
     return 0;
 }
@@ -323,15 +238,6 @@ int lbv_item(int kind, uint32_t param, uint32_t i, uint32_t *id)
     switch (kind) {
     case LBV_ARTISTS:
         p = nth_set(rvis, rpre, lv.nar, i);
-        break;
-    case LBV_ALBUMS:
-        p = nth_set(avis, apre, lv.nal, i);
-        break;
-    case LBV_GENRES:
-        p = nth_set(gvis, gpre, lv.ngen, i);
-        break;
-    case LBV_YEARS:
-        p = i < lv.nyears ? years[i] : -1;
         break;
     case LBV_SONGS: {
         int32_t s = nth_set(svis, spre, lv.ntr, i);
@@ -352,11 +258,6 @@ int lbv_item(int kind, uint32_t param, uint32_t i, uint32_t *id)
             p = range_at(hid, 0, a.first_track, a.tracks, lv.ntr, i);
         break;
     }
-    case LBV_YEAR_ALBUMS:
-    case LBV_GENRE_ALBUMS:
-        if (!make_list(kind, param) && i < lv.list_n)
-            p = list[i];
-        break;
     }
     if (p < 0)
         return -1;

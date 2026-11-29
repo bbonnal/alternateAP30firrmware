@@ -111,13 +111,6 @@ static void layout(void)
         rows[nrows++] = R_UNKNOWN;
 }
 
-static uint32_t count(const struct vl_source *src)
-{
-    (void)src;
-    layout();
-    return nrows;
-}
-
 static void item(const struct vl_source *src, uint32_t i, char *main_, char *sub)
 {
     const struct bt_status *s = bt_get();
@@ -648,14 +641,12 @@ void btui_toggle(void)
 
 void btui_open(void)
 {
-    static const struct vl_source src = { "Bluetooth", count, item, open, 0, 0, 0 };
     if (!app_bt)
         return;
     if (!store_read) {                          /* at the first visit: not a file read at every start */
         store_read = 1;
         load();
     }
-    (void)src;
     focus = 0;                                  /* (not a tile: the first thing to do is taken) */
     focus_fix();
     pad_push(&bt_page);

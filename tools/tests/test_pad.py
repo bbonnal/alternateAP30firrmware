@@ -145,27 +145,44 @@ def test_loader_mode_is_in_settings(tmp_path, image):
     # the last line of Settings: A asks the platform for the loader's USB mode
     r = sim(tmp_path, image, "key DOWN\nkey RIGHT\nkey RIGHT\nkey A\nkey UP\npad\nkey A\n")
     assert "[Loader mode=USB]" in pad(r[0])[3] and "Equaliser" not in pad(r[0])[3]
-    assert "USB disk=Music, games / Diagnostics=Keys, pins / Version=" in pad(r[0])[3]
+    assert "USB disk=Music, games / Diagnostics=Usage, battery / Version=" in pad(r[0])[3]
     assert any("loader asked" in line for block in r for line in block)
 
 
 def test_settings_page(tmp_path, image):
     settings = "key DOWN\nkey RIGHT\nkey RIGHT\nkey A\n"
     out = sim(tmp_path, image, settings + "pad\nkey RIGHT\npad\nkey LEFT\nkey LEFT\npad\nkey RIGHT\nkey RIGHT\nkey SELECT\npad\n"
-              "key RIGHT\nkey DOWN\nkey A\nkey DOWN\nkey LEFT\npad\nkey UP\nkey UP\nkey UP\npad\nkey B\npad\nkey UP\nkey LEFT\nkey A\ntext\nkey B\npad\n")
+              "key DOWN\nkey A\nkey DOWN\nkey LEFT\npad\nkey UP\nkey UP\nkey UP\npad\nkey B\npad\nkey UP\nkey LEFT\nkey A\npad\n")
     page, _, keys, shows = pad(out[0])
     assert page == "settings" and keys == "keys: A=- B=Back SELECT=As it was"
-    assert shows.startswith("[Browse music by=Artists] Play order=In order / Screen off after=30 s / Keys when locked=Asleep / "
-                            "Game picture=Fit /")
-    assert "[Browse music by=Albums]" in pad(out[1])[3]
-    assert "[Browse music by=Folders]" in pad(out[2])[3]        # left from the first: round to the last
-    assert "[Browse music by=Artists]" in pad(out[3])[3]        # Select: as it was when the page was opened
-    assert "Browse music by=Albums / " in pad(out[4])[3] and "Play order=Shuffle / " in pad(out[4])[3]   # A changes too
-    assert "[Screen off after=15 s]" in pad(out[4])[3]          # the times in the order of their length
+    assert shows.startswith("[Play order=In order] Screen off after=30 s / Keys when locked=Asleep / Game picture=Fit /")
+    assert "Browse music by" not in shows                       # the music is shown by artist only
+    assert "[Play order=Shuffle]" in pad(out[1])[3]
+    assert "[Play order=Repeat one]" in pad(out[2])[3]          # left from the first: round to the last
+    assert "[Play order=In order]" in pad(out[3])[3]            # Select: as it was when the page was opened
+    assert "Screen off after=1 min / " in pad(out[4])[3]        # A changes too; the times in the order of their length
+    assert "[Keys when locked=Skip, pause]" in pad(out[4])[3]
     assert "[Loader mode=" in pad(out[5])[3] and pad(out[5])[2] == "keys: A=Restart B=Back SELECT=-"  # up from the first: the last
-    assert pad(out[6])[0] == "home" and "A=Albums" in pad(out[6])[3]
-    assert "| Cantatas" in out[7] and "| Suites" in out[7]      # Music now opens the list of all albums
-    assert pad(out[8])[0] == "home"                             # B at its top: Home
+    assert pad(out[6])[0] == "home" and "A=Artists" in pad(out[6])[3]
+    assert pad(out[7])[0] == "artists"                          # Music opens the artists
+
+
+def test_diagnostics(tmp_path, image):
+    # a page of the player (no application of its own: leaving it is not a restart); Left / Right step the views, B goes back,
+    # on the hardware view (B is one of the keys tested) only when held
+    diag = "key DOWN\nkey RIGHT\nkey RIGHT\nkey A\nkey UP\nkey UP\nkey UP\nkey A\nwait 300\n"
+    out = sim(tmp_path, image, "stats demo\n" + diag + "pad\nkey RIGHT\nwait 300\npad\nkey RIGHT\nwait 300\npad\nkey RIGHT\nwait 300\npad\n"
+              "key B\nwait 300\npad\nkey B 1500\nwait 300\npad\nkey A\nwait 300\npad\nkey LEFT\nwait 300\nkey B\nwait 300\npad\n")
+    page, _, keys, shows = pad(out[0])
+    assert page == "diagnostics" and keys == "keys: A=- B=Back SELECT=-"
+    assert shows == "view Time; first row: 114 h 32 min"
+    assert pad(out[1])[3] == "view Counts; first row: 57"
+    assert pad(out[2])[3].startswith("view Battery; first row: 3850 mV, 64 %, on battery")
+    assert pad(out[3])[3] == "view Hardware; first row: -  (ADC 1023)" and pad(out[3])[2] == "keys: A=- B=Hold: back SELECT=-"
+    assert pad(out[4])[0] == "diagnostics"                      # B pressed: still there
+    assert pad(out[5])[0] == "settings" and "[Diagnostics=Usage, battery]" in pad(out[5])[3]    # held: back, on its line
+    assert pad(out[6])[3].startswith("view Hardware")           # opened again: the view it was left on
+    assert pad(out[7])[0] == "settings"                         # Left: the battery, where B pressed goes back
 
 
 def test_held_keys_act_once(tmp_path, image):
@@ -192,7 +209,7 @@ def test_next_goes_round_the_album(tmp_path, image):
 def test_keys_when_locked(tmp_path, image):
     play = "key A\nkey DOWN\nkey A\nkey A\nwait 300\n"            # Bach's Cantatas from its first song
     locked = "push\nkey RIGHT\nkey RIGHT\nkey A\nwait 100\npush\nwait 300\ntext\n"
-    settings = "key DOWN\nkey RIGHT\nkey RIGHT\nkey A\nkey DOWN\nkey DOWN\nkey DOWN\nkey RIGHT\npad\nkey B\nkey B\n"
+    settings = "key DOWN\nkey RIGHT\nkey RIGHT\nkey A\nkey DOWN\nkey DOWN\nkey RIGHT\npad\nkey B\nkey B\n"
     out = sim(tmp_path, image, play + locked + "key B\nkey B\nkey B\n" + settings + "key START\nwait 300\ntext\n" + locked)
     assert "| Wachet auf" in out[0] and "| A: pause    SELECT: favourite" in out[0]     # asleep: the keys did nothing
     assert "[Keys when locked=Skip, pause]" in pad(out[1])[3]
@@ -214,3 +231,20 @@ def test_start_steps_the_order_on_the_play_screen(tmp_path, image):
     assert "| Repeat" in out[1]
     assert "| In order" in out[2]                # four presses: round again
     assert "Play order=In order" in out[3][0]   # Settings shows the same setting
+
+
+def test_most_played(tmp_path, image):
+    # the time each song plays is kept (svc/plays.c): Select on the favourites shows the most played, longest first, and back
+    play = "key A\nkey DOWN\nkey A\nkey A\n" + "wait 20000\nwheel 1\n" * 5 + "key RIGHT\n" + "wait 20000\nwheel 1\n" * 2 + "key A\nwait 300\n"
+    out = sim(tmp_path, image, play + "key B\nkey B\nkey B\nkey B\nwait 300\ntext\nkey SELECT\nwait 300\ntext\nkey SELECT\nwait 300\ntext\n")
+    assert "| Favourites" in out[0] and "| Nothing here" in out[0]
+    top = out[1]
+    assert "| Most played" in top and "| 1/2" in top
+    assert top.index("| Wachet auf") < top.index("| 1 min") < top.index("| Jesu") < top.index("| 39 s")   # 100 s, then 40 s
+    assert "| Favourites" in out[2]                             # Select again: the favourites
+    # kept in /AP30/PLAYS.BIN: there after a restart, and B, A play the list from the song chosen
+    (tmp_path / "s.txt").write_text("key B\nkey SELECT\nwait 300\ntext\nkey DOWN\nkey A\nwait 300\ntext\n")
+    r = subprocess.run([SIM, "--no-bezel", "--int", "int.img", "--rw", "s.txt"], cwd=tmp_path, check=True, capture_output=True, text=True)
+    out = [b.splitlines() for b in r.stdout.split("\n\n")]
+    assert "| Wachet auf" in out[0] and "| 39 s" in out[0]
+    assert "| Now playing" in out[1] and "| Jesu" in out[1] and "| 2/2" in out[1]

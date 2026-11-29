@@ -23,6 +23,8 @@
 #include "screen.h"
 #include "sd.h"
 #include "settings.h"
+#include "plays.h"
+#include "stats.h"
 #ifdef PLAYER_EQ
 #include "eq_feed.h"
 #include "eqscreen.h"
@@ -36,6 +38,7 @@
 #include "audio.h"
 #include "shim.h"
 #include "btui.h"
+#include "diagpage.h"
 #include "pad.h"
 #include "uart1.h"
 #include "regs.h"
@@ -73,9 +76,19 @@ static int wheel_moved(void)
     return gpio_get(PIN_WHEEL_A) != wheel_a;
 }
 
+/* What the counters of svc/stats.h and svc/plays.h hold goes to their files: before another
+ * application, at the end, and every minute */
+static void keep_counts(void)
+{
+    int p = plays_flush(), s = stats_save();
+    if (p || s)
+        dlog("player: play times %d, statistics %d", p, s);
+}
+
 static void launch(const char *app, const char *arg)
 {
     dlog("player: starting '%s' %s", app, arg ? arg : "");
+    keep_counts();
     play_stop();
     highram_on();                               /* (core B's memory and bus as an application finds them
                                                  * at a cold start: play_stop() left them gated) */
@@ -250,6 +263,48 @@ static void p_info(uint32_t *pos, uint32_t *count, uint32_t *rate, uint32_t *bps
     *bps = i.bps;
 }
 
+/* The ST_* bits of svc/stats.h for what goes on now */
+static uint32_t stat_flags(int playing)
+{
+    uint32_t f = 1u << ST_ON | (playing ? 1u << ST_PLAY : 0) | (screen_lit() ? 1u << ST_SCREEN : 0);
+#ifdef PLAYER_BT
+    int linked = bt_powered && bt_get()->state == BT_CONNECTED;
+    f |= (bt_powered ? 1u << ST_BT_ON : 0) | (linked ? 1u << ST_BT_LINK : 0) | (linked && playing ? 1u << ST_PLAY_BT : 0);
+#endif
+    if (vbus())
+        f |= 1u << ST_CABLE | (!gpio_get(PIN_CHARGING) ? 1u << ST_CHARGING : 0);
+    return f;
+}
+
+/* Settings > Diagnostics' readings (ui/diagpage.h) */
+static void read_diag(struct diag_in *d)
+{
+    unsigned mv = 0;
+    for (int i = 0; i < 8; i++)                 /* (one reading jumps by tens of millivolts) */
+        mv += battery_mv();
+    d->mv = mv / 8;
+    d->cable = vbus();
+    d->charging = d->cable && !gpio_get(PIN_CHARGING);
+    d->raw = adc_read(ADC_KEYS);
+    d->key = key_ladder(d->raw);
+    d->a = gpio_get(PIN_WHEEL_A);
+    d->b = gpio_get(PIN_WHEEL_B);
+    d->push = gpio_get(PIN_WHEEL_PUSH);
+    d->card_slot = gpio_get(PIN_SD_DETECT);
+    d->card_ok = sd.ready;
+    d->card_mib = sd.ready ? sd.sectors / 2048 : 0;
+    d->jack_a = gpio_get(PIN_JACK_A);
+    d->jack_b = gpio_get(PIN_JACK_B);
+    d->grf[0] = REG(GRF_BASE + 0x54);
+    d->grf[1] = REG(GRF_BASE + 0x14);
+    d->grf[2] = REG(GRF_BASE + 0xc4);
+    d->mhz = cpu_hz / 1000000;
+    d->dma = (unsigned)lcd_dma_mode;
+    d->dma_fails = lcd_dma.fails;
+    d->slot = BOOT_BLOCK->slot;
+    d->tries = BOOT_BLOCK->starts;
+}
+
 static const struct app_player player_ops = { play_start, play_toggle, play_next, play_prev, play_volume, p_get, p_info,
                                               play_seek, play_mode, play_next_track };
 
@@ -267,6 +322,8 @@ int main(void)
     int se = mi ? -9 : settings_load();
     dlog("player: settings %d: volume %u, game picture %u, screen off after %s", se, settings.volume, settings.emu_mode,
          screen_timeout_name());
+    int st = stats_load();                      /* (all 0 when the volume is not there: none written then) */
+    dlog("player: statistics %d: %u s on, %u s of music", st, stats.t[ST_ON], stats.t[ST_PLAY]);
     app_build = BUILD_ID;
 
     lv_port_init();
@@ -277,6 +334,7 @@ int main(void)
 #endif
     app_player = &player_ops;
     app_loader = ask_loader;
+    diag_read = read_diag;
 #ifdef PLAYER_BT                                /* (else the home list's line opens the logging tool) */
     app_bt = &bt_ops;
     if (!settings.bt_on)                        /* a restart of ours may have left the module on, with a
@@ -322,6 +380,11 @@ int main(void)
         dlog("player: back from a game, its list: %d", files_open_games());
         back = 1;
     }
+    /* a start from off: the shim cleared the block (another application coming back names itself) */
+    if (BOOT_BLOCK->magic != BOOT_MAGIC || !BOOT_BLOCK->arg[0])
+        stats_count(SN_STARTS);
+    if (BOOT_BLOCK->magic == BOOT_MAGIC)
+        BOOT_BLOCK->arg[0] = 0;                 /* (so that a restart of ours counts as one) */
     lv_refr_now(NULL);
     lcd_sync();
     lcd_backlight(1);
@@ -446,13 +509,19 @@ int main(void)
         if (millis() - t_tick >= 500) {
             /* what plays is kept for the next start: when the track or the state changes, and
              * every minute of a track */
-            static uint32_t kept_track = 0xffffffffu, kept_t;
+            static uint32_t kept_track = 0xffffffffu, kept_t, stats_t;
             static int kept_state;
             struct play_info pi;
+            unsigned mv = battery_mv();
             t_tick = millis();
             app_tick();
-            app_battery(battery_mv(), vbus() && !gpio_get(PIN_CHARGING));
+            app_battery(mv, vbus() && !gpio_get(PIN_CHARGING));
             play_get(&pi);
+            stats_tick(stat_flags(pi.state == PLAY_PLAYING), mv, t_tick);
+            if (t_tick - stats_t >= 60000) {
+                stats_t = t_tick;
+                keep_counts();
+            }
             if (pi.state == PLAY_PLAYING)
                 busy_t = millis();
             if (!vbus() && millis() - busy_t > IDLE_OFF_MS && screen_idle_ms() > IDLE_OFF_MS) {
@@ -517,6 +586,7 @@ int main(void)
         wdt_kick();
     }
     dlog("player: resume saved at the end: %d; screen off after %s", resume_save(), screen_timeout_name());
+    keep_counts();
     play_stop();
     lv_mem_monitor_t mon;
     lv_mem_monitor(&mon);

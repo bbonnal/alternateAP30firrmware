@@ -12,9 +12,11 @@
 #include "libview.h"
 #include "lvgl.h"
 #include "nowplay.h"
+#include "plays.h"
 #include "screen.h"
 #include "setpage.h"
 #include "settings.h"
+#include "stats.h"
 #include "status.h"
 #include "vlist.h"
 
@@ -27,242 +29,29 @@ void (*app_loader)(void);
 const struct app_player *app_player;
 static int have_library;
 
-/* ---- the library's lists (svc/libview.h): a = the list, b = its parameter ---- */
-static uint32_t lib_count_(const struct vl_source *s)
-{
-    return lbv_count((int)s->a, s->b);
-}
-
 static void str(uint32_t ref, const char *unknown, char *out)
 {
     if (lib_str(ref, out, VL_TEXT_MAX) <= 0)
         lv_snprintf(out, VL_TEXT_MAX, "%s", unknown);
 }
 
-static void lib_open_(const struct vl_source *s, uint32_t i);
 static void to_playing(void);
-/* settings.browse: what Home's Music tile opens */
-enum { BROWSE_ARTISTS, BROWSE_ALBUMS, BROWSE_SONGS, BROWSE_GENRES, BROWSE_FOLDERS, BROWSES };
 static uint32_t ids_buf[APP_IDS];       /* a queue being made: one for every screen */
 
-/* The initial of an item of the three long lists, as the index sorts them: artists by name
- * ("The " skipped), albums by their artist, songs by title */
-static uint32_t lib_section(const struct vl_source *s, uint32_t i)
+/* The initial artist i is sorted under, as the index sorts them (by name, "The " skipped) */
+uint32_t app_artist_section(uint32_t i)
 {
     static char name[VL_TEXT_MAX];
     struct lib_artist a;
-    struct lib_album al;
-    struct lib_track t;
-    uint32_t id, ref = 0;
+    uint32_t id;
     uint16_t k = 0xffff;
-    int artist = s->a != LBV_SONGS;
-
-    if (lbv_item((int)s->a, s->b, i, &id))
+    if (lbv_item(LBV_ARTISTS, 0, i, &id))
         return 0xffff;
-    if (s->a == LBV_ARTISTS && !lib_artist(id, &a))
-        ref = a.name;
-    else if (s->a == LBV_ALBUMS && !lib_album(id, &al) && !lib_artist(al.artist, &a))
-        ref = a.name;
-    else if (s->a == LBV_SONGS && !lib_track(id, &t))
-        ref = t.title;
     name[0] = 0;
-    if (lib_str(ref, name, sizeof name) <= 0 && s->a == LBV_SONGS)
-        lib_str(t.file, name, sizeof name);
-    lib_key(name, artist, &k, 1, 0);
+    if (!lib_artist(id, &a))
+        lib_str(a.name, name, sizeof name);
+    lib_key(name, 1, &k, 1, 0);
     return k < 'a' ? 0 : k;                     /* digits and signs: one section before the letters */
-}
-
-static void lib_item(const struct vl_source *s, uint32_t i, char *main_, char *sub)
-{
-    uint32_t id;
-    if (lbv_item((int)s->a, s->b, i, &id))
-        return;
-    switch (s->a) {
-    case LBV_ARTISTS: {
-        struct lib_artist a;
-        if (!lib_artist(id, &a))
-            str(a.name, "Unknown artist", main_);
-        break;
-    }
-    case LBV_ARTIST_ALBUMS:
-    case LBV_ALBUMS:
-    case LBV_YEAR_ALBUMS:
-    case LBV_GENRE_ALBUMS: {
-        struct lib_album al;
-        struct lib_artist a;
-        if (lib_album(id, &al))
-            break;
-        str(al.name, "Unknown album", main_);
-        if (s->a == LBV_ARTIST_ALBUMS) {
-            if (al.year)
-                lv_snprintf(sub, VL_TEXT_MAX, "%u", (unsigned)al.year);
-        } else if (!lib_artist(al.artist, &a)) {
-            str(a.name, "", sub);
-            if (lv_strlen(sub) > 18)            /* keep room for the album's name */
-                lv_strcpy(sub + 16, "..");
-        }
-        break;
-    }
-    case LBV_YEARS:
-        if (id)
-            lv_snprintf(main_, VL_TEXT_MAX, "%u", (unsigned)id);
-        else
-            lv_snprintf(main_, VL_TEXT_MAX, "No year");
-        break;
-    case LBV_GENRES: {
-        struct lib_genre g;
-        if (!lib_genre(id, &g))
-            str(g.name, "No genre", main_);
-        break;
-    }
-    case LBV_TRACKS:
-    case LBV_SONGS: {
-        struct lib_track t;
-        char title[VL_TEXT_MAX];
-        if (lib_track(id, &t))
-            break;
-        if (lib_str(t.title, title, sizeof title) <= 0)
-            lib_str(t.file, title, sizeof title);
-        if (s->a == LBV_TRACKS && t.track)
-            lv_snprintf(main_, VL_TEXT_MAX, "%u  %s", (unsigned)t.track, title);
-        else
-            lv_snprintf(main_, VL_TEXT_MAX, "%s", title);
-        if (s->a == LBV_SONGS) {
-            str(t.artist, "", sub);
-            if (lv_strlen(sub) > 18)
-                lv_strcpy(sub + 16, "..");
-        }
-        break;
-    }
-    }
-}
-
-static void lib_open_(const struct vl_source *s, uint32_t i)
-{
-    static char title[VL_TEXT_MAX], sub[VL_TEXT_MAX];
-    struct vl_source next = { 0, lib_count_, lib_item, lib_open_, 0, 0, 0 };
-    uint32_t id;
-
-    if (lbv_item((int)s->a, s->b, i, &id))
-        return;
-    title[0] = sub[0] = 0;
-    lib_item(s, i, title, sub);
-    switch (s->a) {
-    case LBV_ARTISTS:
-        next.a = LBV_ARTIST_ALBUMS;
-        break;
-    case LBV_YEARS:
-        next.a = LBV_YEAR_ALBUMS;
-        break;
-    case LBV_GENRES:
-        next.a = LBV_GENRE_ALBUMS;
-        break;
-    case LBV_ARTIST_ALBUMS:
-    case LBV_ALBUMS:
-    case LBV_YEAR_ALBUMS:
-    case LBV_GENRE_ALBUMS:
-        next.a = LBV_TRACKS;
-        break;
-    default: {                          /* a track: the list it is in becomes the queue */
-        uint32_t *ids = ids_buf;
-        uint32_t n = lbv_count((int)s->a, s->b), first = 0, k = 0;
-        if (!app_player) {
-            vl_message("No player on this build");
-            return;
-        }
-        if (n > 512) {                  /* a long list (all the songs): from the one chosen on */
-            first = i;
-            n = n - i > 512 ? 512 : n - i;
-        }
-        for (uint32_t j = 0; j < n; j++)
-            if (!lbv_item((int)s->a, s->b, first + j, &ids[k]))
-                k++;
-        if (app_player->start(ids, k, i - first))
-            vl_message("This track cannot be played");
-        else
-            np_show();
-        app_tick();
-        return;
-    }
-    }
-    next.b = id;
-    vl_push(&next, title);
-}
-
-/* ---- settings ---- */
-static const char *const emu_modes[] = { "Fit", "Fill", "1:1" };
-
-static uint32_t set_count(const struct vl_source *s)
-{
-    (void)s;
-    return app_eq ? 7 : 6;              /* (the equaliser comes last: the others keep their places) */
-}
-
-static void set_item(const struct vl_source *s, uint32_t i, char *main_, char *sub)
-{
-    (void)s;
-    switch (i) {
-    case 0:
-        lv_snprintf(main_, VL_TEXT_MAX, "Rebuild the library");
-        if (have_library)
-            lv_snprintf(sub, VL_TEXT_MAX, "%u tracks", (unsigned)lib_count(LIB_TRACKS));
-        break;
-    case 1:
-        lv_snprintf(main_, VL_TEXT_MAX, "Game picture");
-        lv_snprintf(sub, VL_TEXT_MAX, "%s", emu_modes[settings.emu_mode % 3]);
-        break;
-    case 2:
-        lv_snprintf(main_, VL_TEXT_MAX, "Screen off after");
-        lv_snprintf(sub, VL_TEXT_MAX, "%s", screen_timeout_name());
-        break;
-    case 3:
-        lv_snprintf(main_, VL_TEXT_MAX, "Version");
-        lv_snprintf(sub, VL_TEXT_MAX, "%s", app_build);
-        break;
-    case 4:
-        lv_snprintf(main_, VL_TEXT_MAX, "Browse music by");
-        lv_snprintf(sub, VL_TEXT_MAX, "%s", app_browse_name());
-        break;
-    case 5: {
-        static const char *const order[4] = { "In order", "Shuffle", "Repeat", "Repeat one" };
-        lv_snprintf(main_, VL_TEXT_MAX, "Play order");
-        lv_snprintf(sub, VL_TEXT_MAX, "%s", order[settings.play_mode % 4]);
-        break;
-    }
-    case 6:
-        lv_snprintf(main_, VL_TEXT_MAX, "Equaliser");
-        lv_snprintf(sub, VL_TEXT_MAX, "%s", eqs_name());
-        break;
-    }
-}
-
-static void set_open(const struct vl_source *s, uint32_t i)
-{
-    (void)s;
-    if (i == 0) {
-        if (app_launch) {
-            app_launch("libscan", "back");
-        }      /* its own application: it needs the player's RAM */
-        else
-            vl_message("On the device only");
-    } else if (i == 1) {
-        settings.emu_mode = (uint8_t)((settings.emu_mode + 1) % 3);
-        save_at = lv_tick_get() + 1000;
-        vl_refresh();
-    } else if (i == 2) {
-        screen_timeout_next();
-        save_at = lv_tick_get() + 1000;
-        vl_refresh();
-    } else if (i == 4) {
-        settings.browse = (uint8_t)((settings.browse + 1) % BROWSES);
-        save_at = lv_tick_get() + 1000;
-        vl_refresh();
-    } else if (i == 5) {
-        app_set_play_mode((settings.play_mode + 1) % 4);
-        vl_refresh();
-    } else if (i == 6) {
-        eqs_show();
-    }
 }
 
 /* ---- favourites: a list of tracks; one chosen, the whole list is the queue ---- */
@@ -301,6 +90,50 @@ static void fav_open(const struct vl_source *s, uint32_t i)
     app_tick();
 }
 
+/* ---- the most played (svc/plays.h): Select on the favourites shows them, and back ---- */
+static uint32_t top_id[PLAYS_TOP] __attribute__((section(".screenram")));
+static uint32_t top_secs[PLAYS_TOP] __attribute__((section(".screenram")));
+static uint32_t top_n;
+static int show_top;                    /* Select switched the favourites to the most played */
+
+static uint32_t top_count(const struct vl_source *s)
+{
+    (void)s;
+    return top_n;
+}
+
+static void top_item(const struct vl_source *s, uint32_t i, char *main_, char *sub)
+{
+    struct lib_track t;
+    uint32_t m = top_secs[i] / 60;
+    (void)s;
+    if (i >= top_n || lib_track(top_id[i], &t))
+        return;
+    if (lib_str(t.title, main_, VL_TEXT_MAX) <= 0)
+        lib_str(t.file, main_, VL_TEXT_MAX);
+    if (m >= 60)
+        lv_snprintf(sub, VL_TEXT_MAX, "%u h %02u", (unsigned)(m / 60), (unsigned)(m % 60));
+    else if (m)
+        lv_snprintf(sub, VL_TEXT_MAX, "%u min", (unsigned)m);
+    else
+        lv_snprintf(sub, VL_TEXT_MAX, "%u s", (unsigned)top_secs[i]);
+}
+
+static void top_open(const struct vl_source *s, uint32_t i)
+{
+    (void)s;
+    app_play(top_id, top_n, i);
+}
+
+static void push_favourites(void)
+{
+    static const struct vl_source fav = { "Favourites", fav_count, fav_item, fav_open, 0, 0, 0, "Most played" };
+    static const struct vl_source top = { "Most played", top_count, top_item, top_open, 0, 0, 0, "Favourites" };
+    if (show_top)
+        top_n = plays_top(top_id, top_secs, PLAYS_TOP);
+    vl_push(show_top ? &top : &fav, 0);
+}
+
 void app_settings_changed(void)
 {
     save_at = lv_tick_get() + 1000;
@@ -315,80 +148,12 @@ void app_toggle_favourite(uint32_t track)
         np_message("The favourites are full");
 }
 
-/* ---- home ---- */
-enum { H_LIST, H_FAVS, H_FOLDERS, H_PLAYING, H_BT, H_GAMES, H_SETTINGS };
-static const struct { const char *name; uint8_t what; uint32_t list; } home[] = {
-    { "Artists", H_LIST, LBV_ARTISTS }, { "Albums", H_LIST, LBV_ALBUMS }, { "Songs", H_LIST, LBV_SONGS },
-    { "Genres", H_LIST, LBV_GENRES }, { "Years", H_LIST, LBV_YEARS }, { "Favourites", H_FAVS, 0 },
-    { "Folders", H_FOLDERS, 0 }, { "Now playing", H_PLAYING, 0 }, { "Bluetooth", H_BT, 0 }, { "Games", H_GAMES, 0 },
-    { "Settings", H_SETTINGS, 0 },
-};
-
-static uint32_t home_count(const struct vl_source *s)
+/* Under the lists that are still ui/vlist.c's (favourites, games, Bluetooth): an empty one, so
+ * that B on any of them comes back to the pages */
+static uint32_t no_items(const struct vl_source *s)
 {
     (void)s;
-    return sizeof home / sizeof home[0];
-}
-
-static void home_item(const struct vl_source *s, uint32_t i, char *main_, char *sub)
-{
-    (void)s;
-    lv_snprintf(main_, VL_TEXT_MAX, "%s", home[i].name);
-    if (home[i].what == H_LIST && have_library)
-        lv_snprintf(sub, VL_TEXT_MAX, "%u", (unsigned)lbv_count((int)home[i].list, 0));
-    else if (home[i].what == H_FAVS && have_library)
-        lv_snprintf(sub, VL_TEXT_MAX, "%u", (unsigned)favs_count());
-    else if (home[i].what == H_BT) {
-        lv_snprintf(sub, VL_TEXT_MAX, "%s", btui_summary());
-        if (lv_strlen(sub) > 18)
-            lv_strcpy(sub + 16, "..");
-    }
-}
-
-static void home_open(const struct vl_source *s, uint32_t i)
-{
-    (void)s;
-    switch (home[i].what) {
-    case H_FOLDERS:
-        files_open_volumes();
-        return;
-    case H_PLAYING:
-        if (app_player)
-            np_show();
-        return;
-    case H_BT:                                  /* without the link on this build: the logging tool */
-        if (app_bt)
-            btui_open();
-        else if (app_launch)
-            app_launch("btlog", 0);
-        else
-            vl_message("On the device only");
-        return;
-    case H_GAMES: {
-        int r = files_open_games();
-        if (r)
-            vl_message(r == -1 ? "No card" : "No /ROMS folder on the card");
-        return;
-    }
-    case H_SETTINGS: {
-        static const struct vl_source set = { "Settings", set_count, set_item, set_open, 0, 0, 0 };
-        vl_push(&set, "Settings");
-        return;
-    }
-    }
-    if (!have_library) {
-        vl_message("No library: build it in Settings");
-        return;
-    }
-    if (home[i].what == H_FAVS) {
-        static const struct vl_source fav = { "Favourites", fav_count, fav_item, fav_open, 0, 0, 0 };
-        vl_push(&fav, "Favourites");
-        return;
-    }
-    struct vl_source next = { 0, lib_count_, lib_item, lib_open_, home[i].list, 0, 0 };
-    if (home[i].list == LBV_ARTISTS || home[i].list == LBV_ALBUMS || home[i].list == LBV_SONGS)
-        next.section = lib_section;
-    vl_push(&next, home[i].name);
+    return 0;
 }
 
 static void on_key(uint32_t key);
@@ -402,17 +167,6 @@ static void on_file(const char *name, int game)
     }
     else if (game)
         vl_message("Games run on the device only");
-}
-
-static void on_tracks(const uint32_t *ids, uint32_t n, uint32_t at)
-{
-    if (!app_player)
-        vl_message("No player on this build");
-    else if (app_player->start(ids, n, at))
-        vl_message("This track cannot be played");
-    else
-        np_show();
-    app_tick();
 }
 
 /* The screen locked, settings.locked_keys on: skip and pause without light (ui/screen.h) */
@@ -432,9 +186,8 @@ void app_start(int library_ok)
 {
     screen_locked_key = locked_key;
     files_on_file = on_file;
-    files_on_tracks = on_tracks;
     vl_on_key = on_key;
-    static const struct vl_source src = { "AP30", home_count, home_item, home_open, 0, 0, 0 };
+    static const struct vl_source src = { "AP30", no_items, 0, 0, 0, 0, 0, 0 };
     have_library = library_ok;
     if (library_ok)
         favs_load();
@@ -445,7 +198,7 @@ void app_start(int library_ok)
     np_init();
     btui_init();
     eqs_apply();
-    vl_push(&src, "AP30");                      /* (under the pages now: its entries are opened from them) */
+    vl_push(&src, "AP30");
     vl_on_root = pad_show;                      /* B at the top of a list: Home again */
     pad_on_start = to_playing;
     pad_init();
@@ -469,8 +222,14 @@ static void to_playing(void)
 
 static void on_key(uint32_t key)
 {
+    const struct vl_source *top = vl_top();
     if (key == LV_KEY_HOME)
         to_playing();
+    else if (key == LV_KEY_END && top && (top->count == fav_count || top->count == top_count)) {
+        show_top = top->count == fav_count;     /* Select: the favourites or the most played, in their place */
+        vl_pop();
+        push_favourites();
+    }
 }
 
 /* "Powering off" over whatever is shown, in an orange frame: the wheel has been held long enough
@@ -523,56 +282,43 @@ void app_play(const uint32_t *ids, uint32_t n, uint32_t at)
     app_tick();
 }
 
-uint32_t app_lib_section(int list, uint32_t param, uint32_t i)
-{
-    struct vl_source s = { 0, 0, 0, 0, (uint32_t)list, param, 0 };
-    return lib_section(&s, i);
-}
-
 uint32_t app_song_count(void)
 {
     return have_library ? lib_count(LIB_TRACKS) : 0;
 }
 
-static const char *const browse_names[BROWSES] = { "Artists", "Albums", "Songs", "Genres", "Folders" };
-
-const char *app_browse_name(void)
-{
-    return browse_names[settings.browse % BROWSES];
-}
-
-/* One of the lists that are still ui/vlist.c's, from a page: entry 'entry' of the old home list */
-static void open_list(uint32_t entry)
-{
-    vl_focus();
-    home_open(0, entry);
-    if (vl_depth() == 1)                        /* nothing was opened */
-        pad_show();
-}
-
-void app_open_browse(void)
-{
-    static const uint8_t entry[BROWSES] = { 0, 1, 2, 3, 6 };
-    if (!have_library && settings.browse % BROWSES != BROWSE_FOLDERS)
-        app_say("No library: build it in Settings");
-    else if (settings.browse % BROWSES == BROWSE_ARTISTS)
-        music_open_artists();
-    else
-        open_list(entry[settings.browse % BROWSES]);
-}
-
-void app_open_favourites(void)
+void app_open_artists(void)
 {
     if (!have_library)
         app_say("No library: build it in Settings");
     else
-        open_list(5);
+        music_open_artists();
+}
+
+/* A list of ui/vlist.c's, from a page: on the empty one, with the keys */
+static void lists(void)
+{
+    vl_focus();
+    while (vl_depth() > 1)
+        vl_pop();
+}
+
+void app_open_favourites(void)
+{
+    if (!have_library) {
+        app_say("No library: build it in Settings");
+        return;
+    }
+    lists();
+    push_favourites();
 }
 
 void app_open_bluetooth(void)
 {
-    if (app_bt || app_launch)
-        open_list(8);
+    if (app_bt)
+        btui_open();
+    else if (app_launch)                        /* without the link on this build: the logging tool */
+        app_launch("btlog", 0);
     else
         app_say("On the device only");
 }
@@ -580,7 +326,7 @@ void app_open_bluetooth(void)
 void app_open_games(void)
 {
     int r;
-    vl_focus();
+    lists();
     r = files_open_games();
     if (r) {
         pad_show();
@@ -591,14 +337,6 @@ void app_open_games(void)
 void app_open_settings(void)
 {
     setpage_open();
-}
-
-void app_diagnostics(void)
-{
-    if (app_launch)
-        app_launch("diag", "back");
-    else
-        pad_message("Not in this build");
 }
 
 void app_usb_disk(void)
@@ -666,11 +404,12 @@ void app_tick(void)
     }
     if (!app_player)
         return;
+    app_player->get(&state, &track, &ms, &len);
+    plays_tick(state ? track : 0xffffffffu, state == 1, lv_tick_get());    /* (1: playing, 2: paused) */
     if (np_visible()) {
         np_tick();
         return;
     }
-    app_player->get(&state, &track, &ms, &len);
     if (!state) {
         vl_status(have_library ? "Nothing playing" : "No library yet");
         pad_playing("", 0);
@@ -707,6 +446,7 @@ void app_wheel(int steps)
 {
     static char m[32];
     screen_activity();                          /* the wheel keeps a lit screen lit; it does not wake a dark one */
+    stats.n[SN_WHEEL] += (uint32_t)(steps < 0 ? -steps : steps);
     app_volume += steps;
     app_volume = app_volume < 0 ? 0 : app_volume > 100 ? 100 : app_volume;
     settings.volume = (uint8_t)app_volume;

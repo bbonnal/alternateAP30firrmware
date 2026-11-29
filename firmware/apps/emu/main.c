@@ -26,6 +26,7 @@
 #include "sd.h"
 #include "settings.h"
 #include "shim.h"
+#include "stats.h"
 #include "svcport.h"
 #include "text.h"
 
@@ -376,6 +377,7 @@ static void snd_resume(void)
 static void snd_volume(int steps)
 {
     int v = (int)settings.volume + steps;
+    stats.n[SN_WHEEL] += (uint32_t)(steps < 0 ? -steps : steps);
     settings.volume = (uint8_t)(v < 0 ? 0 : v > 100 ? 100 : v);
     if (snd_on)
         audio_volume((uint8_t)volume_att(settings.volume), 0);
@@ -693,6 +695,9 @@ int main(void)
     }
     int se = settings_load();                   /* the picture's size is the user's choice */
     dlog("emu: settings %d, picture %u", se, settings.emu_mode);
+    int st = stats_load();                      /* (svc/stats.h: the time in games, for Diagnostics) */
+    stats_count(SN_GAMES);
+    dlog("emu: statistics %d", st);
     set_mode(se ? EMU_MODE : settings.emu_mode);
     snd_start();
     lcd_backlight(1);
@@ -700,7 +705,7 @@ int main(void)
 
     uint32_t frame = 0, drawn = 0, t_emu = 0, t_draw = 0, next = ticks(), late_max = 0, t_run = millis();
     uint32_t win_emu = 0, win_draw = 0, win_drawn = 0, win_t = millis(), push_t = 0;
-    uint32_t sav_dirty_t = 0, sav_writes = 0;
+    uint32_t sav_dirty_t = 0, sav_writes = 0, stats_t = millis(), stats_kept = millis();
     int sav_dirty = 0;
     int skip = 0;
     for (;;) {
@@ -778,6 +783,19 @@ int main(void)
             snd_resume();
             next = ticks();                     /* (the write took a moment: no catching up) */
         }
+        if (millis() - stats_t >= 500) {        /* the screen is lit all through a game; Bluetooth stays as
+                                                 * the player left it (its link is not known here) */
+            stats_t = millis();
+            stats_tick(1u << ST_ON | 1u << ST_EMU | 1u << ST_SCREEN | (settings.bt_on ? 1u << ST_BT_ON : 0) |
+                       (vbus() ? 1u << ST_CABLE | (!gpio_get(PIN_CHARGING) ? 1u << ST_CHARGING : 0) : 0), battery_mv(), stats_t);
+            if (!EMU_FRAMES && stats_t - stats_kept >= 300000) {   /* every 5 minutes (a write is a hitch in the sound) */
+                stats_kept = stats_t;
+                snd_hush();
+                stats_save();
+                snd_resume();
+                next = ticks();
+            }
+        }
         wdt_kick();
         if (frame % 600 == 0) {
             uint32_t ms_ = millis() - win_t, und = 600 - win_drawn;
@@ -831,6 +849,8 @@ int main(void)
 #endif
     if (!se)                                    /* (never over a file that could not be read) */
         dlog("emu: settings saved: %d", settings_save());
+    if (!EMU_FRAMES)                            /* (a test run is not a game played) */
+        dlog("emu: statistics saved: %d", stats_save());
     /* A game chosen in the player's list goes back to that list (a test run of EMU_FRAMES on
      * USB power ends in the loader instead, for its log, unless EMU_BACK asks for the way back) */
     if (BOOT_BLOCK->magic == BOOT_MAGIC && (!vbus() || (from_player && (!EMU_FRAMES || EMU_BACK))))

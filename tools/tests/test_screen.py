@@ -17,7 +17,6 @@ key RIGHT
 key RIGHT
 key A
 key DOWN
-key DOWN
 key A
 key A
 key A

@@ -54,8 +54,6 @@ int settings_load(void)
         f.s.play_mode = 0;
     if (f.s.screen_off > 4)
         f.s.screen_off = 0;
-    if (f.s.browse > 4)
-        f.s.browse = 0;
     settings = saved = f.s;
     have_saved = 1;
     return 0;

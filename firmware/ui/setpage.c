@@ -9,8 +9,9 @@
 #include "pad.h"
 #include "screen.h"
 #include "settings.h"
+#include "diagpage.h"
 
-enum { S_BROWSE, S_ORDER, S_SCREEN, S_LOCKED, S_GAME, S_REBUILD, S_USB, S_DIAG, S_VERSION, S_LOADER, S_COUNT };
+enum { S_ORDER, S_SCREEN, S_LOCKED, S_GAME, S_REBUILD, S_USB, S_DIAG, S_VERSION, S_LOADER, S_COUNT };
 #define ROWS 4
 #define X    20
 #define W    256
@@ -27,7 +28,7 @@ static int count(void)
 
 static const char *name(int i)
 {
-    static const char *const n[S_COUNT] = { "Browse music by", "Play order", "Screen off after", "Keys when locked", "Game picture",
+    static const char *const n[S_COUNT] = { "Play order", "Screen off after", "Keys when locked", "Game picture",
                                             "Rebuild the library", "USB disk", "Diagnostics", "Version", "Loader mode" };
     return n[i];
 }
@@ -38,7 +39,6 @@ static const char *value(int i)
     static const char *const game[3] = { "Fit", "Fill", "1:1" };
     static char s[24];
     switch (i) {
-    case S_BROWSE:  return app_browse_name();
     case S_ORDER:   return order[settings.play_mode % 4];
     case S_SCREEN:  return screen_timeout_name();
     case S_LOCKED:  return settings.locked_keys ? "Skip, pause" : "Asleep";
@@ -47,7 +47,7 @@ static const char *value(int i)
         lv_snprintf(s, sizeof s, "%u songs", (unsigned)app_song_count());
         return s;
     case S_USB:     return "Music, games";
-    case S_DIAG:    return "Keys, pins";
+    case S_DIAG:    return "Usage, battery";
     case S_VERSION: return app_build ? app_build : "";
     default:        return "USB";
     }
@@ -65,9 +65,6 @@ static void change(int i, int dir)
     static const uint8_t by_time[5] = { 4, 0, 1, 2, 3 };
     int k = 0;
     switch (i) {
-    case S_BROWSE:
-        settings.browse = (uint8_t)((settings.browse + 5 + dir) % 5);
-        break;
     case S_ORDER:
         app_set_play_mode((settings.play_mode + 4 + dir) % 4);
         break;
@@ -154,12 +151,10 @@ static int key(uint32_t k)
         else if (sel == S_USB)
             app_usb_disk();
         else if (sel == S_DIAG)
-            app_diagnostics();
+            diagpage_open();
         break;
     case LV_KEY_END:                            /* Select: as it was when the page was opened */
-        if (sel == S_BROWSE)
-            settings.browse = before.browse;
-        else if (sel == S_ORDER)
+        if (sel == S_ORDER)
             app_set_play_mode(before.play_mode);
         else if (sel == S_SCREEN)
             settings.screen_off = before.screen_off;

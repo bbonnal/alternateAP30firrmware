@@ -43,7 +43,7 @@ target_link_libraries(kern PUBLIC tp_fatfs)
 # The services ported from echo-mini-newfw (ADR 0012), with the device's platform
 add_library(svc STATIC svc/fat.c svc/tags.c svc/library.c svc/libbuild.c svc/libview.c svc/libfile.c
     svc/codecs.c svc/libopen.c svc/port_dev.c svc/hifi.c svc/audio.c svc/player.c svc/oggseek.c svc/mp4.c svc/perf.c
-    svc/dac_none.c svc/dac_ap30.c svc/play.c svc/settings.c svc/resume.c svc/favs.c svc/bt_proto.c svc/bt_link.c svc/bt_store.c svc/eq_design.c svc/eq_presets.c svc/eq_feed.c)
+    svc/dac_none.c svc/dac_ap30.c svc/play.c svc/settings.c svc/resume.c svc/favs.c svc/wfile.c svc/plays.c svc/stats.c svc/bt_proto.c svc/bt_link.c svc/bt_store.c svc/eq_design.c svc/eq_presets.c svc/eq_feed.c)
 target_include_directories(svc PUBLIC svc)
 target_link_libraries(svc PUBLIC kern PRIVATE gcc)
 target_compile_options(svc PRIVATE -Os -g -ffreestanding -Wall -Wextra -Wno-unused-parameter)
@@ -67,7 +67,7 @@ endforeach()
 add_library(ui_fonts STATIC ${UI_FONT_SRC})
 target_link_libraries(ui_fonts PUBLIC tp_lvgl)
 target_compile_options(ui_fonts PRIVATE -Os)
-add_library(ui STATIC ui/lv_port.c ui/vlist.c ui/app.c ui/pad.c ui/home.c ui/music.c ui/setpage.c ui/btui.c ui/eqscreen.c ui/files.c ui/nowplay.c ui/art.c ui/status.c ui/screen.c)
+add_library(ui STATIC ui/lv_port.c ui/vlist.c ui/app.c ui/pad.c ui/home.c ui/music.c ui/setpage.c ui/diagpage.c ui/btui.c ui/eqscreen.c ui/files.c ui/nowplay.c ui/art.c ui/status.c ui/screen.c)
 target_include_directories(ui PUBLIC ui)
 target_link_libraries(ui PUBLIC tp_lvgl ui_fonts kern svc PRIVATE ap30_warn)
 
@@ -226,10 +226,7 @@ if(PLAYER_DAC_AP30)                 # (the same output stage for the games' soun
 endif()
 ap30_pack(pack_emu main=emu)
 
-ap30_app(diag apps/main.ld apps/diag/main.c)
-target_compile_definitions(diag PRIVATE BUILD_ID="${BUILD_ID}")
-
-ap30_pack(pack_player main=player btlog=btlog emu=emu libscan=libscan usbd=usbd diag=diag CODECS)
+ap30_pack(pack_player main=player btlog=btlog emu=emu libscan=libscan usbd=usbd CODECS)
 
 # The core B codec images and their pack (hifi/Makefile, echo-mini-newfw's rules)
 option(PLAYER_EQ "player: the equaliser in the sound path, core B's images built with it (hifi/eqo.c: proven on the PC; on by the user's word, 2026-11-22)" ON)

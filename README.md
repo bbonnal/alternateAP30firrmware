@@ -33,8 +33,8 @@ Pictures from the PC simulator, which runs the same interface code as the player
 
 ## What it does
 
-- **Music:** FLAC, MP3, AAC and ALAC (M4A), Ogg Vorbis, Opus, WAV, AIFF, Musepack and WavPack, up to 192 kHz. Cover art from embedded JPEG pictures. Shuffle, repeat, favourites, and it remembers where you stopped.
-- **Library:** artists, albums, songs, genres and folders, read from the internal memory and the card. A few thousand songs are indexed in seconds.
+- **Music:** FLAC, MP3, AAC and ALAC (M4A), Ogg Vorbis, Opus, WAV, AIFF, Musepack and WavPack, up to 192 kHz. Cover art from embedded JPEG pictures. Shuffle, repeat, favourites, and it remembers where you stopped. It keeps how long each song has played: Select on the favourites shows the most played.
+- **Library:** by artist (their albums beside the songs), read from the internal memory and the card. A few thousand songs are indexed in seconds.
 - **Bluetooth headphones:** search, connect, and reconnect to the last device by itself. The headphones' own play, pause and next keys work.
 - **Equaliser:** seven presets and one curve of your own with ten bands.
 - **Games:** Game Boy and Game Boy Color, with sound and saves. You bring your own game files.
@@ -56,6 +56,7 @@ Known limits:
 | Screen locked | Nothing, or with **Settings → Keys when locked → Skip, pause**: Left / Right previous and next song, A pause, the screen staying dark |
 | Home | D-pad moves between the tiles. The bar at the bottom says what A, B and Select do on the tile you are on |
 | Lists | Up / Down move (past the end, round to the start; held, they stop at the end), Left / Right jump by letter, A opens, B goes back |
+| Favourites | Select switches to the most played songs (by time played, longest first) and back |
 | Now playing | Left / Right previous and next song (round the queue: after the last song, the first), Up / Down 10 s forwards and back, A pause, Select favourite, Start changes the play order |
 | Games | The keys as on the console, one at a time. Wheel: volume. Wheel pushed: menu |
 
@@ -159,7 +160,7 @@ uv run rockusb.py reset
 
 **If the player hangs or shows nothing:** unplug it, hold the wheel for 15 seconds, and go through step 3 again. From loader mode you can install another build or restore the stock firmware. If loader mode itself no longer appears, there is nothing in this project that can help.
 
-**Diagnostics:** **Settings → Diagnostics** shows every key, the wheel, the battery, the card and a few internal values. Hold B for a second to leave.
+**Diagnostics:** **Settings → Diagnostics** is a page of the player with four views, Left / Right to step through them (the music goes on meanwhile). *Time*: how long the firmware has run, played music (and to Bluetooth), had Bluetooth on and connected, run games, kept the screen lit, sat on the cable and charged. *Counts*: starts, charges, games, songs heard, key presses, wheel steps, and a few shares of those. *Battery*: its voltage since it was last charged, the drop per hour, the time left at that rate, and the charge before. *Hardware*: every key, the wheel, the card and a few internal values. The player has no clock, so every time is time the firmware ran: the hours it was off are not counted, and the battery curve is against running time. The counts start with the first firmware that keeps them (`AP30/STATS.BIN`; song times in `AP30/PLAYS.BIN`). B goes back; on the Hardware page, where B is one of the keys tested, hold it for a second.
 
 ## What the tools will not do
 

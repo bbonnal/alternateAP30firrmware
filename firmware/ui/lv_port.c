@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: GPL-3.0-or-later
  * SPDX-FileCopyrightText: 2026 alternateAP30firmware contributors */
 #include "lv_port.h"
+#include "stats.h"
 #include "board_ap30.h"
 #include "lcd.h"
 
@@ -164,6 +165,8 @@ static void keypad_read(lv_indev_t *indev, lv_indev_data_t *data)
     }
     if (cur != held) {                          /* a new press (or none): where it happens */
         lv_group_t *g = lv_group_get_default();
+        if (cur != KEY_NONE)
+            stats_count(SN_KEYS);
         held = cur;
         held_t = millis();
         given = 0;

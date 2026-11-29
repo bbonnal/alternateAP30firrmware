@@ -396,7 +396,7 @@ static char foot_idle[64];
 
 static void paint_keys(lv_event_t *e)
 {
-    struct pad_hints h = { "Open", "Back", 0, 0 };
+    struct pad_hints h = { "Open", "Back", depth ? stack[depth - 1].src.select : 0, 0 };
     pad_paint_keys(lv_event_get_layer(e), &h, vl_msg);
 }
 
@@ -436,6 +436,11 @@ void vl_focus(void)
     lv_group_focus_obj(root);
     forget();
     refresh();
+}
+
+const struct vl_source *vl_top(void)
+{
+    return depth ? &stack[depth - 1].src : 0;
 }
 
 int vl_depth(void)

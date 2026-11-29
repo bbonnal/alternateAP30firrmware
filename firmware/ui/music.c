@@ -61,14 +61,14 @@ static void a_load(void)
             a_albums = lbv_count(LBV_ARTIST_ALBUMS, id);
         pad_fit(aname[r], sizeof aname[r], full, &ap30_font_14, atop + r == asel ? AW - 16 - 62 : AW - 16);
     }
-    k = an ? app_lib_section(LBV_ARTISTS, 0, asel) : 0;
+    k = an ? app_artist_section(asel) : 0;
     if (k != a_sec) {                           /* another initial: the ones before and after it are looked
                                                  * for (some twenty names read: only when it changes) */
         uint32_t i = an ? a_first(k) : 0, j = an ? a_first(k + 1) : 0;
         a_sec = k;
         letter(aletter, sizeof aletter, k, 1);
-        letter(aprev, sizeof aprev, i ? app_lib_section(LBV_ARTISTS, 0, i - 1) : 0, i > 0);
-        letter(anext, sizeof anext, j < an ? app_lib_section(LBV_ARTISTS, 0, j) : 0, j < an);
+        letter(aprev, sizeof aprev, i ? app_artist_section(i - 1) : 0, i > 0);
+        letter(anext, sizeof anext, j < an ? app_artist_section(j) : 0, j < an);
     }
 }
 
@@ -78,7 +78,7 @@ static uint32_t a_first(uint32_t want)
     uint32_t lo = 0, hi = an;
     while (lo < hi) {
         uint32_t mid = lo + (hi - lo) / 2;
-        if (app_lib_section(LBV_ARTISTS, 0, mid) < want)
+        if (app_artist_section(mid) < want)
             lo = mid + 1;
         else
             hi = mid;
@@ -91,7 +91,7 @@ static void a_letter(int dir)
     uint32_t cur, i;
     if (!an)
         return;
-    cur = app_lib_section(LBV_ARTISTS, 0, asel);
+    cur = app_artist_section(asel);
     if (dir > 0) {
         i = a_first(cur + 1);
         if (i < an)
@@ -99,7 +99,7 @@ static void a_letter(int dir)
     } else {
         i = a_first(cur);                       /* the first of this initial, or of the one before */
         if (i == asel && i)
-            i = a_first(app_lib_section(LBV_ARTISTS, 0, i - 1));
+            i = a_first(app_artist_section(i - 1));
         asel = i;
     }
 }

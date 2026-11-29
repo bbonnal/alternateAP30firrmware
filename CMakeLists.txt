@@ -24,7 +24,7 @@ target_compile_definitions(tp_fatfs PUBLIC FF_USE_MKFS=1)
 target_compile_options(tp_fatfs PRIVATE -w)
 
 add_library(svc STATIC ${FW}/svc/fat.c ${FW}/svc/tags.c ${FW}/svc/library.c ${FW}/svc/libbuild.c
-    ${FW}/svc/libview.c ${FW}/svc/libfile.c ${FW}/svc/codecs.c ${FW}/svc/libopen.c ${FW}/svc/settings.c ${FW}/svc/favs.c
+    ${FW}/svc/libview.c ${FW}/svc/libfile.c ${FW}/svc/codecs.c ${FW}/svc/libopen.c ${FW}/svc/settings.c ${FW}/svc/favs.c ${FW}/svc/wfile.c ${FW}/svc/plays.c ${FW}/svc/stats.c
     ${FW}/svc/bt_proto.c ${FW}/svc/bt_link.c ${FW}/svc/bt_store.c ${FW}/svc/eq_design.c ${FW}/svc/eq_presets.c ${FW}/svc/eq_feed.c ${FW}/platform/host/port_host.c)
 target_include_directories(svc PUBLIC ${FW}/svc ${FW}/kern ${FW}/platform/host)
 target_link_libraries(svc PUBLIC tp_fatfs m)
@@ -181,7 +181,7 @@ add_library(ui_fonts STATIC ${UI_FONT_SRC})
 target_link_libraries(ui_fonts PUBLIC tp_lvgl)
 
 add_executable(ap30-sim ${FW}/platform/host/sim.c ${FW}/ui/lv_port.c ${FW}/ui/vlist.c
-    ${FW}/ui/app.c ${FW}/ui/pad.c ${FW}/ui/home.c ${FW}/ui/music.c ${FW}/ui/setpage.c ${FW}/ui/btui.c ${FW}/ui/eqscreen.c ${FW}/ui/files.c ${FW}/ui/nowplay.c ${FW}/ui/art.c ${FW}/ui/status.c ${FW}/ui/screen.c ${FW}/kern/keyladder.c ${FW}/kern/bezel.c)
+    ${FW}/ui/app.c ${FW}/ui/pad.c ${FW}/ui/home.c ${FW}/ui/music.c ${FW}/ui/setpage.c ${FW}/ui/diagpage.c ${FW}/ui/btui.c ${FW}/ui/eqscreen.c ${FW}/ui/files.c ${FW}/ui/nowplay.c ${FW}/ui/art.c ${FW}/ui/status.c ${FW}/ui/screen.c ${FW}/kern/keyladder.c ${FW}/kern/bezel.c)
 target_include_directories(ap30-sim PRIVATE ${FW}/kern ${FW}/ui ${FW}/boot)
 target_compile_options(ap30-sim PRIVATE -Wall -Wextra -Werror -Wshadow)
 target_link_libraries(ap30-sim PRIVATE tp_lvgl ui_fonts svc)
