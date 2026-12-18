@@ -182,14 +182,3 @@ int i2c_reg8_read(int b, uint8_t dev, uint8_t reg, uint8_t *buf, uint32_t n)
         r = receive(dev, buf, n);
     return r;
 }
-
-int i2c_reg8_write(int b, uint8_t dev, uint8_t reg, const uint8_t *buf, uint32_t n)
-{
-    use(b);
-    uint8_t f[32] = { dev, reg };
-    if (n > 30)
-        return I2C_ETIMEOUT;
-    for (uint32_t i = 0; i < n; i++)
-        f[2 + i] = buf[i];
-    return transmit(f, n + 2);
-}

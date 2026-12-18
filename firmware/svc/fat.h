@@ -40,17 +40,10 @@ extern struct fat_vol sdvol;    /* the card's */
 
 int fat_mount(uint32_t from);   /* searches from sector 'from' in 1 MiB steps */
 int fat_mount_sd(void);         /* the first FAT32 or exFAT partition of the card (sd_init done) */
-/* Calls fn for each regular file of the root directory; stops when fn returns non-zero
- * (the fuzzing harness only, tools/fuzz) */
-int fat_list_root(int (*fn)(const struct fat_file *f, void *ctx), void *ctx);
 void fat_open(struct fat_file *f);
-/* Reads up to n bytes (multiple of 512, from a 512-aligned position); returns the count or <0 */
-int fat_read(struct fat_file *f, void *buf, uint32_t n);
 
 enum { FAT_DIRTY_BS = 1, FAT_DIRTY_FAT = 2, FAT_DIRTY_ERR = 4 };
-int fat_dirty(void);            /* mask of the marks above, <0 on a read error */
 void fat_forget(void);          /* the FAT sectors cached: dropped (after a write, fatwrite.c) */
-int fat_find_root(const char *name, struct fat_file *f);    /* 8.3 name in the root, 0 = found */
 
 /* Reads n bytes at any position (pos + n within the file); a cursor caches the last cluster
  * so that sequential reads do not walk the chain from the start. Returns n or < 0. */
@@ -59,11 +52,6 @@ struct fat_cursor {
 };
 int fat_pread(const struct fat_file *f, struct fat_cursor *c, uint32_t pos, void *buf, uint32_t n);
 int fat_extent(const struct fat_file *f, uint32_t *first, uint32_t *count);  /* contiguous only */
-
-/* The free clusters of a volume (FAT_VOL_INT, FAT_VOL_SD): FAT32 its FAT read whole (FSInfo's
- * count is not kept: we write it "unknown"), exFAT its allocation bitmap; buf, of 'bytes' (a
- * multiple of 512), is the work memory; yield called between reads. The count, or < 0. */
-int32_t fat_free(int v, void *buf, uint32_t bytes, void (*yield)(void));
 
 /* Directory listing with long names (VFAT): 'name' is the long name in UTF-8 (cut to
  * FAT_NAME_MAX - 1 bytes on a character boundary), or the 8.3 name when there is none; '.', '..',
@@ -79,7 +67,6 @@ struct fat_dirent {
     uint32_t cluster, size;
     uint32_t mtime;             /* last write, FAT date << 16 | FAT time (local time of the PC) */
 };
-int fat_list_dir(uint32_t cluster, int (*fn)(const struct fat_dirent *e, void *ctx), void *ctx);
 
 /* A directory of either volume: cluster 0 = its root; exFAT directories also need their size
  * and "no FAT chain" flag. Files of 4 GiB or more are left out. */

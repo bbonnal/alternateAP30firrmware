@@ -19,4 +19,6 @@
 #define C_SEL      0xf0902a
 #define C_SEL_TEXT 0x15130f
 
+#define STATUS_W 28             /* the room at the right end of a top bar, with its margin */
+
 #endif

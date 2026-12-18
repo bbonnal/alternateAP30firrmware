@@ -20,7 +20,6 @@ int i2c_reg24_write(int bus, uint8_t dev, uint32_t reg, uint8_t val);
 int i2c_reg24_read(int bus, uint8_t dev, uint32_t reg, uint8_t *val);
 /* 8-bit register addresses, n registers (<= 30) */
 int i2c_reg8_read(int bus, uint8_t dev, uint8_t reg, uint8_t *buf, uint32_t n);
-int i2c_reg8_write(int bus, uint8_t dev, uint8_t reg, const uint8_t *buf, uint32_t n);
 
 extern uint32_t i2c_errors;
 

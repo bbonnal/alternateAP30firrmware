@@ -68,11 +68,6 @@ void perf_tick_at(struct perf_gap *g, uint32_t now)
     g->last = now;
 }
 
-void perf_reset(struct perf_gap *g)
-{
-    *g = (struct perf_gap){ 0 };
-}
-
 void perf_restart(struct perf_gap *g)
 {
     uint32_t last = g->last;
@@ -83,9 +78,4 @@ void perf_restart(struct perf_gap *g)
     g->long_us = k.long_us;
     for (unsigned i = 0; i < PERF_SLOTS; i++)
         g->acc_ph[i] = k.acc_ph[i], g->acc_us[i] = k.acc_us[i];
-}
-
-const char *perf_phase(void)
-{
-    return ph;
 }

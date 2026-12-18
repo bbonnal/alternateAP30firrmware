@@ -38,15 +38,6 @@ def read_log(dev):
             + ("[the application started after this did not write its log]\n" if cut else ""))
 
 
-def wait_gone(seconds):
-    t0 = time.time()
-    while time.time() - t0 < seconds:
-        if not rockusb.loader_present():
-            return True
-        time.sleep(0.1)
-    return False
-
-
 def cmd_log():
     text = read_log(rockusb.RockUsb())
     print(text if text is not None else "no development log on the device")

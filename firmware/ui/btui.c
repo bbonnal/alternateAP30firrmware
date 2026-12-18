@@ -684,14 +684,3 @@ void btui_off(void)
     if (app_bt)
         bt_off();
 }
-
-const char *btui_summary(void)
-{
-    const struct bt_status *s;
-    if (!app_bt)
-        return "";
-    s = bt_get();
-    if (s->state == BT_CONNECTED && s->have_peer)
-        return dev_name(&s->peer);
-    return s->state == BT_IDLE ? "On" : bt_state_name(s->state);
-}

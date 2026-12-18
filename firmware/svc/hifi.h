@@ -22,12 +22,6 @@ void hifi_own_drop(void);       /* the codec loaded forgotten: the next open loa
 int hifi_restart_own(void);     /* the same codec again, without reloading it (then start_own) */
 void hifi_ring(void);           /* doorbell: core B has something to look at */
 
-/* Core B address to a core A pointer (HIGHRAM0 is seen at 0 by core B) */
-static inline void *hifi_ptr(uint32_t a)
-{
-    return (void *)(uintptr_t)(a < 0x20000 ? a + 0x01000000 : a);
-}
-
 extern uint32_t hifi_hz;
 void hifi_set_div(uint32_t div);   /* core B at PLL / div (400 MHz / 1..8) */
 

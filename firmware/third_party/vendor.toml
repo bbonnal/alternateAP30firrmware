@@ -1,6 +1,6 @@
 # Third-party code in this tree: what was declared when it was taken.
-# Vendored files are never edited in place; changes go into patch files next to them.
-# (The fetch/verify tooling of fieldlink's scheme, and MANIFEST.json, come with milestone M2.)
+# Vendored files are never edited in place; changes go into patch files next to them. Files that
+# no build reaches were removed (2026-12-18): take them again from "from"/"via" to turn one on.
 
 [[library]]
 name = "fusion-pixel-12px"
@@ -9,7 +9,7 @@ license = "OFL-1.1"
 from = "https://github.com/TakWolf/fusion-pixel-font (fusion-pixel-font-12px-proportional-bdf-v2026.10.16.zip)"
 via = "echo-mini-newfw@b979178:fw/font/fusion-pixel-12px"
 keep = ["fusion-pixel-12px-proportional-ja.bdf", "OFL.txt", "LICENSES", "SOURCE.txt"]
-note = "Printable ASCII is compiled in (tools/mkfont.py); the full blob comes with the LVGL fallback font."
+note = "Printable ASCII is compiled in (tools/mkfont.py)."
 
 [[library]]
 name = "fatfs"
@@ -17,7 +17,7 @@ version = "R0.16 + patches p1.."
 license = "FatFs (BSD-1-Clause style)"
 from = "https://elm-chan.org/fsw/ff/arc/ff16.zip"
 via = "stm32/fieldlink/firmware/third_party/fatfs (already fetched, hashed and patched there: its MANIFEST.json)"
-keep = ["ff.c", "ff.h", "diskio.h", "ffunicode.c", "00history.txt", "00readme.txt", "LICENSE.txt"]
+keep = ["ff.c", "ff.h", "diskio.h", "ffunicode.c", "LICENSE.txt"]
 note = "ffconf.h is ours: firmware/config/ffconf.h"
 patches = ["patches/fatfs-0001-accept-short-fat32-fat.patch"]   # already applied to fatfs/ff.c
 
@@ -27,8 +27,8 @@ version = "9.5.0"
 license = "MIT"
 from = "https://github.com/lvgl/lvgl/archive/refs/tags/v9.5.0.tar.gz"
 via = "stm32/fieldlink/firmware/third_party/lvgl (tarball and tree hashes in its MANIFEST.json)"
-keep = ["src", "lvgl.h", "lvgl_private.h", "lv_version.h", "lv_conf_template.h", "LICENCE.txt", "README.md"]
-note = "lv_conf.h is ours: firmware/config/lv_conf.h (trimmed: plan section 3)"
+keep = ["src", "lvgl.h", "lv_version.h", "lv_conf_template.h", "LICENCE.txt", "README.md"]
+note = "lv_conf.h is ours: firmware/config/lv_conf.h. src/ holds only what it compiles plus the public headers lvgl.h includes: the fonts, drivers, libraries, draw units and widgets that are off are gone."
 
 [[library]]
 name = "montserrat"
@@ -56,7 +56,7 @@ license = "MIT"
 from = "https://github.com/FreeRTOS/FreeRTOS-Kernel"
 commit = "8a59a4b19bf72977819feddef87d41163ced7004"
 keep = ["include", "tasks.c", "queue.c", "list.c", "portable/GCC/ARM_CM3", "LICENSE.md", "README.md"]
-note = "Kernel for core A (ADR 0003): tasks, queues and mutexes only, the Cortex-M3 port, no heap. Unchanged; configured by firmware/config/FreeRTOSConfig.h, joined to the board layer by firmware/rtos/rtos.c."
+note = "Kernel for core A (ADR 0003): tasks, queues and mutexes only (include/ without the headers of the other parts), the Cortex-M3 port, no heap. Unchanged; configured by firmware/config/FreeRTOSConfig.h, joined to the board layer by firmware/rtos/rtos.c."
 
 [[library]]
 name = "minigb_apu"
@@ -76,36 +76,42 @@ name = "opus"
 version = "1.5.2 (decoder variant)"
 license = "BSD-3-Clause"
 via = "echo-mini-newfw@b979178:third_party/opus"
+note = "Only the *_sources.mk lists and the ARM headers: no x86/MIPS, float, tests, demos or meson files."
 
 [[library]]
 name = "tremor-lowmem"
 version = "89a7534 + echo-mini-newfw patches"
 license = "BSD-3-Clause"
 via = "echo-mini-newfw@b979178:third_party/tremor-lowmem"
+note = "Without floor0 (ECHO_NO_FLOOR0), framing.c and vorbisfile.c (hifi/oggpage.c instead), and the autotools files."
 
 [[library]]
 name = "pvmp3dec"
 version = "AOSP"
 license = "Apache-2.0"
 via = "echo-mini-newfw@b979178:third_party/pvmp3dec"
+note = "Without src/asm/*_gcc.s (ARM mode; hifi/mp3asm has the Thumb-2 ports) and the MSVC/ARMv4 operation headers."
 
 [[library]]
 name = "pvaacdec"
 version = "AOSP"
 license = "Apache-2.0"
 via = "echo-mini-newfw@b979178:third_party/pvaacdec"
+note = "AAC-LC only: the SBR and parametric-stereo files (AAC_PLUS) are gone."
 
 [[library]]
 name = "alac"
 version = "Apple reference decoder"
 license = "Apache-2.0"
 via = "echo-mini-newfw@b979178:third_party/alac"
+note = "Only its licences and README: hifi/alacdec.c is the decoder, derived from Apple's codec/ sources."
 
 [[library]]
 name = "libmpcdec"
 version = "r475"
 license = "BSD-3-Clause"
 via = "echo-mini-newfw@b979178:third_party/libmpcdec"
+note = "Without mpc_reader.c (stdio) and the unused datatypes.h and mpcmath.h."
 
 [[library]]
 name = "wavpack"

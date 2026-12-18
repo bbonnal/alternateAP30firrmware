@@ -149,11 +149,6 @@ DRESULT disk_ioctl(BYTE pdrv, BYTE cmd, void *buff)
     return RES_PARERR;
 }
 
-DWORD get_fattime(void)
-{
-    return (DWORD)(2026 - 1980) << 25 | 11u << 21 | 20u << 16;
-}
-
 int svc_create_contig(const char *path, uint32_t size, const uint8_t *first512)
 {
     static FATFS fs;

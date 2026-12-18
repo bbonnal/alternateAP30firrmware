@@ -13,11 +13,7 @@
 #include "libview.h"
 #include "library.h"
 
-#ifdef LIBRARY_HOST
-#define LV_RAM
-#else
 #define LV_RAM __attribute__((section(".screenram")))
-#endif
 
 #define MAX_TRACKS  24576u                      /* (libbuild.c's) */
 #define MAX_ALBUMS  24576u
@@ -36,7 +32,6 @@ static struct {
     uint32_t vis_songs, vis_artists;
 } lv;
 
-void (*lbv_yield)(void);
 
 static int bit(const uint8_t *b, uint32_t i) { return b[i / 8] >> (i % 8) & 1; }
 static void set(uint8_t *b, uint32_t i) { b[i / 8] |= (uint8_t)(1 << (i % 8)); }
@@ -111,11 +106,6 @@ void lbv_reset(void)
     lv.ready = 0;
 }
 
-int lbv_ready(void)
-{
-    return lv.ready;
-}
-
 static int setup(int card_in)
 {
     lv.ntr = lib_count(LIB_TRACKS);
@@ -138,8 +128,6 @@ static int setup(int card_in)
             else if (k && same_track(&p, &t))
                 set(hid, t.vol == 1 ? k : k - 1);
             p = t;
-            if (k % 512 == 0 && lbv_yield)
-                lbv_yield();
         }
     }
     fill(avis, lv.nal, 0);

@@ -4,7 +4,6 @@
 #include "lcd.h"
 #include "lvgl.h"
 #include "pad.h"
-#include "status.h"
 #include "theme.h"
 
 #define ROWS       6               /* between the two bars (ui/pad.h's, as on every page) and under
@@ -373,14 +372,6 @@ void vl_refresh(void)
     forget();
     if (depth)
         refresh();
-}
-
-void vl_select(uint32_t i)
-{
-    if (depth) {
-        stack[depth - 1].sel = i;
-        refresh();
-    }
 }
 
 void vl_pop(void)

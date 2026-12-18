@@ -11,8 +11,7 @@
 lv_indev_t *lv_port_keypad;
 /* 1: Up and Down move the focus between the widgets of the group (screens made of plain
  * widgets); 0: they go to the focused widget as arrows (the list screen handles them itself) */
-int lv_port_arrows_move_focus;
-uint32_t lv_port_flush_us, lv_port_flush_count, lv_port_flush_px;
+uint32_t lv_port_flush_us, lv_port_flush_px;
 
 #if LCD_DMA
 /* Two strips: one is sent by the DMA while the next is drawn into the other. Pixels in their
@@ -36,7 +35,6 @@ static void flush(lv_display_t *d, const lv_area_t *a, uint8_t *px)
     lcd_bytes(px, n * 2);
 #endif
     lv_port_flush_us += ticks() - t0;
-    lv_port_flush_count++;
     lv_port_flush_px += n;
     lv_display_flush_ready(d);
 }
@@ -44,8 +42,8 @@ static void flush(lv_display_t *d, const lv_area_t *a, uint8_t *px)
 static uint32_t key_code(int k)
 {
     switch (k) {
-    case KEY_UP:     return lv_port_arrows_move_focus ? LV_KEY_PREV : LV_KEY_UP;
-    case KEY_DOWN:   return lv_port_arrows_move_focus ? LV_KEY_NEXT : LV_KEY_DOWN;
+    case KEY_UP:     return LV_KEY_UP;
+    case KEY_DOWN:   return LV_KEY_DOWN;
     case KEY_LEFT:   return LV_KEY_LEFT;
     case KEY_RIGHT:  return LV_KEY_RIGHT;
     case KEY_A:      return LV_KEY_ENTER;

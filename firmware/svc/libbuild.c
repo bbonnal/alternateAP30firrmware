@@ -21,13 +21,9 @@
 #include <stdint.h>
 #include "bytes.h"
 #include "svcport.h"
-#include "svcport.h"
 #include "fat.h"
-#include "svcport.h"
 #include "libbuild.h"
 #include "library.h"
-#include "svcport.h"
-#include "svcport.h"
 #include "tags.h"
 
 #define NSEC       9

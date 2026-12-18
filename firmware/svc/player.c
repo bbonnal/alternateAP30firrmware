@@ -198,8 +198,33 @@ static void perf_rings(void)
     ps.in_was_empty = !in && !out;
 }
 
+/* Every gap of the audio path over GAP_LOG_US, with the phases inside
+ * it, while a track plays with its DAC ring full: what keeps core A from feeding core B */
+#define GAP_LOG_US 60000
+#define GAP_LOG_MAX 16
+static uint32_t gap_logged;
+
+static void gap_log(uint32_t now)
+{
+    const struct perf_gap *g = &perf_play;
+    if (!g->last || now - g->last < GAP_LOG_US || !ps.full || gap_logged >= GAP_LOG_MAX)
+        return;
+    gap_logged++;
+    volatile struct hp_ctl *c = HP_CTL;
+    const char *n[PERF_SLOTS];
+    uint32_t ms[PERF_SLOTS];
+    for (unsigned k = 0; k < PERF_SLOTS; k++) {
+        n[k] = g->acc_ph[k] && g->acc_us[k] >= 1000 ? g->acc_ph[k] : "-";
+        ms[k] = g->acc_ph[k] ? g->acc_us[k] / 1000 : 0;
+    }
+    log_printf("gap: %u ms at %u ms; %s %u, %s %u, %s %u, %s %u; in %u B, B ur %u", (now - g->last) / 1000,
+               player.time_ms, n[0], ms[0], n[1], ms[1], n[2], ms[2], n[3], ms[3], c->in_wr - c->rb_rd,
+               c->pcm_ur);
+}
+
 static void own_service(void)
 {
+    gap_log(ticks());
     perf_tick(&perf_play);
     audio_update();
     if (ps.full && !dac_switch)
@@ -505,24 +530,6 @@ static void chain_done(void)
     drain.on = 0;
 }
 
-void player_chain_end(void)
-{
-    if (dac.running) {
-        uint32_t t0 = ticks(), end = audio.wr;  /* the end of the last track's frames */
-        uint32_t lim = drain_limit_us();
-        while (audio_free() < sizeof zero && ticks() - t0 < lim) {
-            wdt_kick();
-            audio_update();
-        }
-        audio_write(zero, sizeof zero);         /* 1 KiB of silence: the margin of the cut */
-        while ((int32_t)(audio.rd - end) < 0 && ticks() - t0 < lim) {
-            wdt_kick();                         /* until the DMA is past the last frame */
-            audio_update();
-        }
-    }
-    chain_done();
-}
-
 /* One round of a drain followed from the main loop: silence written behind the last frame as
  * the DMA frees room (the loop may come back late: the DMA never reaches stale data), 1 once
  * the DMA is past the last frame (or after the ring's duration and 1 s of playing, a pause not
@@ -562,12 +569,6 @@ void player_seek_hint(uint32_t ms)
     hint_seek = ms;
 }
 
-void player_ogg_hint(uint32_t page, uint32_t seg)
-{
-    hint_page = page;
-    hint_seg = seg;
-}
-
 static int open_step(void);
 static int open_finish(void);
 
@@ -604,6 +605,7 @@ int player_open(const struct fat_file *f, uint32_t codec, int flags)
     ps.in_min = ps.out_min = 0xffffffffu;
     ps.out_max = ps.in_empty = 0;
     ps.laps0 = audio.laps_lost;
+    gap_logged = 0;
     ps.in_was_empty = 0;                        /* the gaps run on: the one before this track
                                                  * (its tags read, core B loaded) counts in it */
     log_printf("player: %s, %u bytes, our codec %u", f->name, f->size, codec);
@@ -1134,17 +1136,7 @@ void player_close(int stopped)
     }
 }
 
-int player_settled(void)
-{
-    return ps.open && ps.full;
-}
-
 int player_is_open(void)
 {
     return ps.open;
-}
-
-const char *player_file_name(void)
-{
-    return own_file.name;
 }

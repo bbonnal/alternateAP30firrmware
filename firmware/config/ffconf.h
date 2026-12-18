@@ -1,26 +1,6 @@
 /* FatFs configuration of the AP30 firmware (ADR 0005): read-write, FAT12/16/32 and exFAT,
  * long names in UTF-8, volume 0 = internal memory, volume 1 = microSD card.
  * The file keeps FatFs's own layout and comments (BSD-style licence, ChaN). */
-/*
- * ffconf.h — FatFs R0.16 configuration for FieldLink (see fl/fs.h, ADR 0013).
- *
- * Owned by the framework, not by a board: the eMMC, an SD card and the
- * simulator's disk images all run the same FatFs build. Everything FatFs is
- * reached through fl_fs_*(), which adds volume locking, path rules and the
- * atomic file replacement.
- *
- * The options that matter:
- *   - LFN with UTF-8 API: protocol paths are UTF-8 strings, and long names
- *     keep files written by a PC readable on the device and back.
- *   - LFN working buffer on the stack (FF_USE_LFN 2): thread-safe with several
- *     volumes. Every task that calls fl_fs_*() needs about 1 KB of stack for it.
- *   - Reentrant (per-volume mutex) + file lock table: several tasks may use
- *     the filesystem, and a file open for writing cannot be opened twice.
- *   - FSINFO free count not trusted: after a power cut it may be stale, so the
- *     first free-space query of a mount scans the FAT (about 0.1 s on 512 MB).
- *   - No exFAT (patent licensing for non-Linux firmware; cards > 32 GB must be
- *     formatted FAT32), no relative paths, 512-byte sectors only.
- */
 #define FFCONF_DEF 80386 /* Revision ID (must match ff.h) */
 
 /*---------------------------------------------------------------------------/

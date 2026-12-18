@@ -513,13 +513,6 @@ void audio_zero_ahead(uint32_t bytes)
     zeroed_to = end;
 }
 
-/* No stream: silence ahead of the DMA */
-void audio_idle(void)
-{
-    fill_silence();
-    zeroed_to = audio.wr;
-}
-
 /* PCM_VOL_B and PCM_VOL_A of both DACs; with ramp, steps of 3 dB every 2 ms as RECHO */
 void audio_volume(uint8_t vol, int ramp)
 {
@@ -704,11 +697,12 @@ void audio_pause(int on)
         mdelay(2);
         REG(I2S_XFER) = 0;
     } else {
-        if (standby)
-            dac_standby(0);
         REG(I2S_XFER) = 1;
         REG(I2S_INTCR) |= 4;                    /* the underrun flag of the stop cleared */
-        dac->run();
+        if (standby) {                          /* powered down: up again, and the DACs' 410 ms */
+            dac_standby(0);                     /* wait for their clocks (dac->run). A short */
+            dac->run();                         /* pause kept them running: unmuted at once */
+        }
         dac->volume(vol);
         meas_start();
     }

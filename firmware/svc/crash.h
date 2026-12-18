@@ -11,8 +11,6 @@
 
 #include <stdint.h>
 
-#define CRASH_MAGIC "NEWFWCRASH 1"
-
 enum { CRASH_A = 'A', CRASH_B = 'B' };
 
 struct crash_info {
@@ -25,10 +23,5 @@ struct crash_info {
 /* Writes the record and flushes the log; safe from a fault handler (nothing is written when the
  * fault came from inside the eMMC driver, or when the log is not attached: USB mode) */
 void crash_record(const struct crash_info *c);
-/* At boot, after log_attach(): the record read, logged if unread, then marked read */
-void crash_boot(void);
-
-extern int crash_due;           /* an unread record found at boot: the screen shows it once */
-extern char crash_text[2][48];  /* its two lines for the screen */
 
 #endif

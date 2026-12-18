@@ -17,12 +17,6 @@ static FATFS fs;
 static FIL fil;
 static uint8_t big[16384];
 
-DWORD get_fattime(void);
-DWORD get_fattime(void)
-{
-    return (DWORD)(2026 - 1980) << 25 | 11u << 21 | 20u << 16;
-}
-
 static int check(const char *what, FRESULT r)
 {
     dlog("%s: %d", what, r);

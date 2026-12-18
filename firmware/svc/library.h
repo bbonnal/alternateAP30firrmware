@@ -37,7 +37,6 @@ uint32_t lib_count(int what);                   /* LIB_*: 0 when not open */
 int lib_artist(uint32_t i, struct lib_artist *a);
 int lib_album(uint32_t i, struct lib_album *a);
 int lib_genre(uint32_t i, struct lib_genre *g);
-int lib_genre_album(const struct lib_genre *g, uint32_t k, uint32_t *album);  /* its k-th */
 int lib_song(uint32_t i, uint32_t *track);      /* the i-th track by title */
 int lib_track(uint32_t i, struct lib_track *t);
 int lib_volume(uint32_t i, uint32_t *volume, uint32_t *serial, uint32_t *tracks);

@@ -17,7 +17,6 @@
 #include "setpage.h"
 #include "settings.h"
 #include "stats.h"
-#include "status.h"
 #include "vlist.h"
 
 int app_volume = 20;
@@ -92,7 +91,7 @@ static void fav_open(const struct vl_source *s, uint32_t i)
 
 /* ---- the most played (svc/plays.h): Select on the favourites shows them, and back ---- */
 static uint32_t top_id[PLAYS_TOP] __attribute__((section(".screenram")));
-static uint32_t top_secs[PLAYS_TOP] __attribute__((section(".screenram")));
+static uint32_t top_tenths[PLAYS_TOP] __attribute__((section(".screenram")));
 static uint32_t top_n;
 static int show_top;                    /* Select switched the favourites to the most played */
 
@@ -105,18 +104,18 @@ static uint32_t top_count(const struct vl_source *s)
 static void top_item(const struct vl_source *s, uint32_t i, char *main_, char *sub)
 {
     struct lib_track t;
-    uint32_t m = top_secs[i] / 60;
     (void)s;
     if (i >= top_n || lib_track(top_id[i], &t))
         return;
     if (lib_str(t.title, main_, VL_TEXT_MAX) <= 0)
         lib_str(t.file, main_, VL_TEXT_MAX);
-    if (m >= 60)
-        lv_snprintf(sub, VL_TEXT_MAX, "%u h %02u", (unsigned)(m / 60), (unsigned)(m % 60));
-    else if (m)
-        lv_snprintf(sub, VL_TEXT_MAX, "%u min", (unsigned)m);
+    unsigned p = (unsigned)top_tenths[i];       /* times played, in tenths: 2.5 plays, 12 plays */
+    if (p == 10)
+        lv_snprintf(sub, VL_TEXT_MAX, "1 play");
+    else if (p >= 100 || p % 10 == 0)
+        lv_snprintf(sub, VL_TEXT_MAX, "%u plays", (p + 5) / 10);
     else
-        lv_snprintf(sub, VL_TEXT_MAX, "%u s", (unsigned)top_secs[i]);
+        lv_snprintf(sub, VL_TEXT_MAX, "%u.%u plays", p / 10, p % 10);
 }
 
 static void top_open(const struct vl_source *s, uint32_t i)
@@ -130,7 +129,7 @@ static void push_favourites(void)
     static const struct vl_source fav = { "Favourites", fav_count, fav_item, fav_open, 0, 0, 0, "Most played" };
     static const struct vl_source top = { "Most played", top_count, top_item, top_open, 0, 0, 0, "Favourites" };
     if (show_top)
-        top_n = plays_top(top_id, top_secs, PLAYS_TOP);
+        top_n = plays_top(top_id, top_tenths, PLAYS_TOP);
     vl_push(show_top ? &top : &fav, 0);
 }
 
@@ -189,8 +188,10 @@ void app_start(int library_ok)
     vl_on_key = on_key;
     static const struct vl_source src = { "AP30", no_items, 0, 0, 0, 0, 0, 0 };
     have_library = library_ok;
-    if (library_ok)
+    if (library_ok) {
         favs_load();
+        plays_load();                           /* the most played, before any music: kept in RAM */
+    }
     app_volume = settings.volume;
     if (app_player && app_player->mode)
         app_player->mode(settings.play_mode);
@@ -394,7 +395,10 @@ void app_tick(void)
     uint32_t track = 0, ms = 0, len = 0;
     struct lib_track t;
 
-    if (save_at && (int32_t)(lv_tick_get() - save_at) >= 0) {
+    if (app_player)
+        app_player->get(&state, &track, &ms, &len);
+    /* (not while music plays: a write would starve the audio; it waits for a pause) */
+    if (save_at && state != 1 && (int32_t)(lv_tick_get() - save_at) >= 0) {
         save_at = 0;
         settings_save();                        /* (a read-only volume, the simulator: not kept) */
         if (favs_changed) {
@@ -404,8 +408,7 @@ void app_tick(void)
     }
     if (!app_player)
         return;
-    app_player->get(&state, &track, &ms, &len);
-    plays_tick(state ? track : 0xffffffffu, state == 1, lv_tick_get());    /* (1: playing, 2: paused) */
+    plays_tick(state ? track : 0xffffffffu, state == 1, lv_tick_get(), len);    /* (1: playing, 2: paused) */
     if (np_visible()) {
         np_tick();
         return;
@@ -430,7 +433,6 @@ void app_tick(void)
 
 void app_battery(unsigned millivolts, int charging)
 {
-    status_battery(millivolts, charging);
     pad_battery(millivolts, charging);
 }
 

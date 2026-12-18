@@ -333,20 +333,6 @@ void lcd_backlight(int on)
     gpio_dir(PIN_BACKLIGHT, 1);
 }
 
-void lcd_sleep(int on)
-{
-    lcd_sync();
-    if (on) {
-        cmd(0x28);
-        cmd(0x10);
-        mdelay(120);
-    } else {
-        cmd(0x11);
-        mdelay(120);
-        cmd(0x29);
-    }
-}
-
 void lcd_init(void)
 {
     clk_gate(GATE_HCLK_VOP, 1);

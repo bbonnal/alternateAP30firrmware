@@ -29,7 +29,6 @@ void vl_init(void);                     /* builds the screen */
 int vl_push(const struct vl_source *s, const char *title);    /* 0, or -1: too deep */
 void vl_pop(void);
 void vl_refresh(void);                  /* the list shown changed: its rows are read again */
-void vl_select(uint32_t i);             /* the list shown: item i selected (the last one if there are fewer) */
 void vl_message(const char *text);      /* a line shown in the bottom bar for a moment */
 void vl_status(const char *text);       /* what the bottom bar shows otherwise */
 extern void (*vl_on_key)(uint32_t key); /* keys the list does not use (Start, Select) */

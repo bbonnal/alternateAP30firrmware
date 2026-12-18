@@ -26,10 +26,8 @@ enum {
  * than the tables hold) */
 int lbv_setup(int card_in);
 void lbv_reset(void);                    /* the index closed or changed: lbv_setup() again */
-int lbv_ready(void);
 uint32_t lbv_card_serial(void);          /* the card of the index (0: no track on a card) */
 uint32_t lbv_count(int list, uint32_t param);
 int lbv_item(int list, uint32_t param, uint32_t i, uint32_t *id);       /* 0, or -1 */
-extern void (*lbv_yield)(void);          /* called while lbv_setup() reads the index, when set */
 
 #endif

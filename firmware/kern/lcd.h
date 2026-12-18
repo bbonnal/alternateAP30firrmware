@@ -25,7 +25,6 @@ void lcd_window(int x0, int y0, int x1, int y1);    /* then lcd_pixel() w * h ti
 void lcd_pixel(uint16_t color);
 void lcd_bytes(const uint8_t *p, uint32_t n);      /* pixel bytes in bus order (high byte first) */
 void lcd_fill(int x, int y, int w, int h, uint16_t color);
-void lcd_sleep(int on);
 
 /* Pixels as uint16_t in RGB565, natural order. With LCD_DMA (1 or 2: the VOP's mode, see
  * lcd_jd9853.c) the transfer is started and runs on: the pixels must stay as they are until

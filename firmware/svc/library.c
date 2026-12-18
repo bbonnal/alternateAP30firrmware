@@ -23,11 +23,7 @@ static struct {
 
 /* ---- reading, through sectors cached: four, or the buffer lib_cache() gives ---- */
 #define CACHE 4
-#ifdef LIBRARY_HOST
-#define SCREENRAM
-#else
 #define SCREENRAM __attribute__((section(".screenram")))  /* not the BSS: set in lib_open */
-#endif
 struct ce { uint32_t sector; uint32_t age; uint8_t b[512]; };
 static struct ce cache4[CACHE] SCREENRAM, *cache = cache4;
 static uint32_t cache_age, ncache = CACHE, last;
@@ -105,7 +101,6 @@ uint32_t lib_crc(uint32_t c, const void *p, uint32_t n)
 }
 
 /* ---- the file on the device ---- */
-#ifndef LIBRARY_HOST
 #include "fat.h"
 #include "svcport.h"
 
@@ -122,7 +117,6 @@ void lib_empty_header(uint8_t h[512])
 }
 
 /* lib_file(): svc/libfile.c (the file is made with FatFs here, not with fatwrite.c) */
-#endif
 
 /* ---- opening ---- */
 void (*lib_yield)(void);
@@ -253,15 +247,6 @@ int lib_genre(uint32_t i, struct lib_genre *g)
     g->albums = le32(b + 8);
     return str_ok(g->name) && g->first <= lib.n[S_GALB] &&
            g->albums <= lib.n[S_GALB] - g->first ? 0 : -1;
-}
-
-int lib_genre_album(const struct lib_genre *g, uint32_t k, uint32_t *album)
-{
-    uint8_t b[2];
-    if (k >= g->albums || entry(S_GALB, g->first + k, b))
-        return -1;
-    *album = le16(b);
-    return *album < lib.n[S_ALBS] ? 0 : -1;
 }
 
 int lib_song(uint32_t i, uint32_t *track)

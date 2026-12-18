@@ -30,6 +30,7 @@
 #include "eqscreen.h"
 #endif
 #include "svcport.h"
+#include "perf.h"
 #include "text.h"
 #include "vlist.h"
 #include "dac.h"
@@ -80,7 +81,14 @@ static int wheel_moved(void)
  * application, at the end, and every minute */
 static void keep_counts(void)
 {
-    int p = plays_flush(), s = stats_save();
+    const char *pp = perf_begin("plays flush");
+    int p = plays_flush();
+    perf_end(pp);
+    pp = perf_begin("stats save");
+    int s = stats_save();
+    perf_end(pp);
+    settings_save();                            /* what waited for a pause (nothing when unchanged) */
+    favs_save();
     if (p || s)
         dlog("player: play times %d, statistics %d", p, s);
 }
@@ -335,7 +343,7 @@ int main(void)
     app_player = &player_ops;
     app_loader = ask_loader;
     diag_read = read_diag;
-#ifdef PLAYER_BT                                /* (else the home list's line opens the logging tool) */
+#ifdef PLAYER_BT                                /* (else the Bluetooth tile opens the logging tool) */
     app_bt = &bt_ops;
     if (!settings.bt_on)                        /* a restart of ours may have left the module on, with a
                                                  * link nobody shows: off when Bluetooth is meant to be off */
@@ -354,6 +362,7 @@ int main(void)
 #endif
     screen_light = light;
     art_yield = play_service;                   /* the cover is decoded while the music goes on */
+    plays_yield = play_service;                 /* and the most played are read (a rebuild) */
     play_volume(settings.volume);
     dlog("player: output stage '%s'", dac->name);
     app_start(lib == 0);
@@ -504,21 +513,35 @@ int main(void)
 #endif
         play_service();
 #ifdef PLAYER_BT
-        bt_service();
+        {
+            const char *bp = perf_begin("bt");
+            bt_service();
+            perf_end(bp);
+        }
 #endif
         if (millis() - t_tick >= 500) {
             /* what plays is kept for the next start: when the track or the state changes, and
              * every minute of a track */
             static uint32_t kept_track = 0xffffffffu, kept_t, stats_t;
-            static int kept_state;
+            static int kept_state, played;
             struct play_info pi;
+            const char *pp = perf_begin("battery");
             unsigned mv = battery_mv();
+            perf_end(pp);
             t_tick = millis();
+            pp = perf_begin("app tick");
             app_tick();
             app_battery(mv, vbus() && !gpio_get(PIN_CHARGING));
+            perf_end(pp);
             play_get(&pi);
+            pp = perf_begin("stats tick");
             stats_tick(stat_flags(pi.state == PLAY_PLAYING), mv, t_tick);
-            if (t_tick - stats_t >= 60000) {
+            perf_end(pp);
+            /* nothing written while music plays: a write holds this loop 0.2 to 0.6 s, longer
+             * than core B's rings last at 192 kHz (the music first; a battery that dies while
+             * it plays loses the counts since the last pause) */
+            int playing = pi.state == PLAY_PLAYING;
+            if (!playing && t_tick - stats_t >= 60000) {
                 stats_t = t_tick;
                 keep_counts();
             }
@@ -528,9 +551,13 @@ int main(void)
                 dlog("player: nothing played or touched for %u s: off", IDLE_OFF_MS / 1000);
                 break;
             }
-            if (pi.state && (pi.track != kept_track || pi.state != kept_state || millis() - kept_t > 60000)) {
-                if (kept_track != 0xffffffffu || pi.state == PLAY_PLAYING) {
+            if (playing)
+                played = 1;
+            else if (pi.state && (pi.track != kept_track || pi.state != kept_state || millis() - kept_t > 60000)) {
+                if (played) {
+                    const char *rp = perf_begin("resume save");
                     int r = resume_save();
+                    perf_end(rp);
                     if (r)
                         dlog("player: resume not saved (%d)", r);
                 }
@@ -542,9 +569,11 @@ int main(void)
         uint32_t f0 = ticks();
         {
             static int was_lit = 1;
+            const char *sp = perf_begin("screen");
             int now_lit = screen_service();
             if (now_lit)
                 lv_timer_handler();
+            perf_end(sp);
             if (now_lit != was_lit) {
                 was_lit = now_lit;
                 t_end = millis() + PLAYER_SECONDS * 1000u;

@@ -2,8 +2,8 @@
 # SPDX-License-Identifier: GPL-3.0-or-later
 # SPDX-FileCopyrightText: 2026 alternateAP30firmware contributors
 # Everything that can be checked without the device: provenance, the host build (with the
-# sanitizers), the tools' tests (flashing guards, cover art end to end), the firmware build,
-# the kernel test and the equaliser under QEMU.
+# sanitizers), the tools' tests (flashing guards, cover art end to end), the firmware
+# build (with and without the equaliser), the kernel test and the equaliser under QEMU.
 set -e
 cd "$(dirname "$0")/.."
 python3 -I tools/provcheck.py
@@ -23,8 +23,8 @@ build build/host "error|warning"
 (cd tools && uv run --extra test pytest -q)
 cmake -S firmware --preset fw >/dev/null
 build build/fw "error|undefined|reach"
-cmake -S firmware -B build/fw-eq --preset fw -DPLAYER_EQ=ON >/dev/null    # and with the equaliser in the sound path
-build build/fw-eq "error|undefined|reach"
+cmake -S firmware -B build/fw-noeq --preset fw -DPLAYER_EQ=OFF >/dev/null    # and without the equaliser (on by default)
+build build/fw-noeq "error|undefined|reach"
 if command -v qemu-system-arm >/dev/null; then    # the kernel test on an emulated Cortex-M3
     if firmware/tests/qemu/run.sh >/dev/null 2>&1; then grep "checks passed" build/qemu/rtostest.log
     else cat build/qemu/rtostest.log 2>/dev/null; echo "check: the kernel test under QEMU FAILED"; exit 1; fi

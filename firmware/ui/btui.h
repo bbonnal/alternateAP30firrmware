@@ -21,6 +21,5 @@ void btui_toggle(void);                 /* on, or off */
 void btui_rx(const uint8_t *p, uint32_t n);     /* bytes from the module, as they come */
 void btui_service(void);                /* every pass of the main loop (every 10 ms or so at least) */
 void btui_off(void);                    /* before another application is started */
-const char *btui_summary(void);         /* for the home list: "Off", "Searching", the device's name... */
 
 #endif

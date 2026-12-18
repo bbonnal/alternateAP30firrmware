@@ -233,6 +233,24 @@ def test_start_steps_the_order_on_the_play_screen(tmp_path, image):
     assert "Play order=In order" in out[3][0]   # Settings shows the same setting
 
 
+def test_most_played_waits_for_a_pause(tmp_path, image):
+    # nothing is written while music plays (a write starved the audio at 192 kHz): 80 s of a song, past the
+    # old minute's write, and the most played is still empty while it plays
+    play = "key A\nkey DOWN\nkey A\nkey A\n" + "wait 20000\nwheel 1\n" * 4
+    out = sim(tmp_path, image, play + "key B\nkey B\nkey B\nkey B\nwait 300\nkey SELECT\nwait 300\ntext\n")
+    assert "| Most played" in out[0] and "| Wachet auf" not in out[0]
+
+
+def test_most_played_counts_whole_plays(tmp_path, image):
+    # a song heard to its end is one play (its 180 s over its 3:00), whatever its length; it waited in the queue while
+    # the next one played, and both are in the list, from RAM, after the pause
+    play = "key A\nkey DOWN\nkey A\nkey A\n" + "wait 20000\nwheel 1\n" * 10 + "key A\nwait 300\n"
+    out = sim(tmp_path, image, play + "key B\nkey B\nkey B\nkey B\nwait 300\nkey SELECT\nwait 300\ntext\n")
+    top = out[0]
+    assert "| Most played" in top
+    assert top.index("| Wachet auf") < top.index("| 1 play") < top.index("| Jesu") < top.index("| 0.1 plays")
+
+
 def test_most_played(tmp_path, image):
     # the time each song plays is kept (svc/plays.c): Select on the favourites shows the most played, longest first, and back
     play = "key A\nkey DOWN\nkey A\nkey A\n" + "wait 20000\nwheel 1\n" * 5 + "key RIGHT\n" + "wait 20000\nwheel 1\n" * 2 + "key A\nwait 300\n"
@@ -240,11 +258,12 @@ def test_most_played(tmp_path, image):
     assert "| Favourites" in out[0] and "| Nothing here" in out[0]
     top = out[1]
     assert "| Most played" in top and "| 1/2" in top
-    assert top.index("| Wachet auf") < top.index("| 1 min") < top.index("| Jesu") < top.index("| 39 s")   # 100 s, then 40 s
+    # the plays: the seconds heard over the song's length (3:00): 100 s, then 40 s
+    assert top.index("| Wachet auf") < top.index("| 0.6 plays") < top.index("| Jesu") < top.index("| 0.2 plays")
     assert "| Favourites" in out[2]                             # Select again: the favourites
     # kept in /AP30/PLAYS.BIN: there after a restart, and B, A play the list from the song chosen
     (tmp_path / "s.txt").write_text("key B\nkey SELECT\nwait 300\ntext\nkey DOWN\nkey A\nwait 300\ntext\n")
     r = subprocess.run([SIM, "--no-bezel", "--int", "int.img", "--rw", "s.txt"], cwd=tmp_path, check=True, capture_output=True, text=True)
     out = [b.splitlines() for b in r.stdout.split("\n\n")]
-    assert "| Wachet auf" in out[0] and "| 39 s" in out[0]
+    assert "| Wachet auf" in out[0] and "| 0.2 plays" in out[0]
     assert "| Now playing" in out[1] and "| Jesu" in out[1] and "| 2/2" in out[1]

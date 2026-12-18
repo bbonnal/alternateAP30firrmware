@@ -17,6 +17,5 @@ extern int (*app_eq_state)(void);
 void eqs_apply(void);                   /* the curve of the settings to the platform (at the start) */
 const char *eqs_name(void);             /* of the curve in use, for the Settings list */
 void eqs_show(void);
-int eqs_visible(void);
 
 #endif

@@ -59,7 +59,6 @@ int32_t audio_fill(void);       /* bytes written and not yet read */
  * between; silence for 'bytes' after the write position; silence when nothing comes */
 void audio_stream_align(uint32_t ahead);
 void audio_zero_ahead(uint32_t bytes);
-void audio_idle(void);
 void audio_reset_stats(void);
 /* Our codecs (ETUDE §103): audio_start() on core B's output ring (else the SYSRAM ring); core B
  * then owns the write position (its pcm_wr) between attach and detach */

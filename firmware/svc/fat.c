@@ -8,7 +8,6 @@
  * entry sets (file 0x85, stream extension 0xc0, file name 0xc1), "no FAT chain" files. */
 #include "fat.h"
 #include "svcport.h"
-#include "svcport.h"
 #include "utf8.h"
 
 struct fat_vol vol, sdvol;
@@ -184,151 +183,10 @@ static uint32_t step(const struct fat_vol *v, int contig, uint32_t c)
     return contig ? c + 1 : next_cluster(v, c);
 }
 
-int fat_list_root(int (*fn)(const struct fat_file *f, void *ctx), void *ctx)
-{
-    static uint32_t dir[128];
-    struct fat_file f;
-
-    for (uint32_t c = vol.root, guard = 0; valid(&vol, c) && guard < 4096;
-         c = next_cluster(&vol, c), guard++) {
-        for (uint32_t s = 0; s < vol.spc; s++) {
-            if (emmc_read(cluster_lba(&vol, c) + s, 1, dir))
-                return -1;
-            for (int i = 0; i < 16; i++) {
-                const uint8_t *e = (const uint8_t *)dir + 32 * i;
-                if (e[0] == 0)
-                    return 0;
-                if (e[0] == 0xe5 || e[11] == 0x0f || (e[11] & 0x18))
-                    continue;                   /* deleted, long name, volume label, directory */
-                int n = 0;
-                for (int k = 0; k < 8 && e[k] != ' '; k++)
-                    f.name[n++] = e[k];
-                if (e[8] != ' ') {
-                    f.name[n++] = '.';
-                    for (int k = 8; k < 11 && e[k] != ' '; k++)
-                        f.name[n++] = e[k];
-                }
-                f.name[n] = 0;
-                f.cluster = le16(e + 20) << 16 | le16(e + 26);
-                f.size = le32(e + 28);
-                f.vol = FAT_VOL_INT;
-                f.contig = 0;
-                if (fn(&f, ctx))
-                    return 0;
-            }
-        }
-    }
-    return 0;
-}
-
-int32_t fat_free(int vn, void *buf, uint32_t bytes, void (*yield)(void))
-{
-    const struct fat_vol *v = V(vn);
-    const uint8_t *b = (const uint8_t *)sec;
-    uint32_t n = 0, chunk = bytes / 512;
-    if (!v->mounted || !chunk)
-        return -1;
-    if (!v->exfat) {                            /* entries 2 .. clusters + 1, 4 bytes each */
-        uint32_t last = v->clusters + 2, secs = (last * 4 + 511) / 512;
-        for (uint32_t s = 0; s < secs; s += chunk) {
-            uint32_t k = secs - s < chunk ? secs - s : chunk;
-            if (dev_read(v, v->fat + s, k, buf))
-                return -1;
-            const uint32_t *e = buf;
-            for (uint32_t i = 0, c = s * 128; i < k * 128 && c < last; i++, c++)
-                if (c >= 2 && !(e[i] & 0x0fffffffu))
-                    n++;
-            if (yield)
-                yield();
-        }
-        return (int32_t)n;
-    }
-    struct fat_file f = { .vol = (uint8_t)vn };     /* the bitmap: an entry 0x81 of the root's */
-    for (uint32_t s = 0; s < v->spc && !f.cluster; s++) {   /* first cluster */
-        if (dev_read(v, cluster_lba(v, v->root) + s, 1, sec))
-            return -1;
-        for (int i = 0; i < 512; i += 32)
-            if (b[i] == 0x81 && le32(b + i + 20) >= 2) {
-                f.cluster = le32(b + i + 20);
-                f.size = le32(b + i + 24);
-                break;
-            }
-    }
-    if (!f.cluster || f.size < (v->clusters + 7) / 8)
-        return -1;
-    f.size = (v->clusters + 7) / 8;
-    fat_open(&f);
-    uint32_t used = 0;
-    while (f.pos < f.size) {
-        uint32_t at = f.pos;
-        int r = fat_read(&f, buf, chunk * 512);
-        if (r <= 0)
-            return -1;
-        const uint8_t *m = buf;
-        for (uint32_t i = 0; i < (uint32_t)r && at + i < f.size; i++) {
-            uint32_t x = m[i];
-            if (at + i == f.size - 1 && (v->clusters & 7))  /* the bits past the last cluster */
-                x &= 0xffu >> (8 - (v->clusters & 7));
-            used += (uint32_t)__builtin_popcount(x);
-        }
-        if (yield)
-            yield();
-    }
-    return (int32_t)(v->clusters - used);
-}
-
 void fat_open(struct fat_file *f)
 {
     f->pos = 0;
     f->cur = f->cluster;
-}
-
-int fat_read(struct fat_file *f, void *buf, uint32_t n)
-{
-    const struct fat_vol *v = V(f->vol);
-    uint32_t done = 0, csize = v->spc * 512;
-
-    if (n > f->size - f->pos)
-        n = (f->size - f->pos + 511) & ~511u;
-    while (done < n) {
-        if (!valid(v, f->cur))
-            return -1;
-        uint32_t off = f->pos % csize, k = csize - off;
-        if (k > n - done)
-            k = n - done;
-        if (dev_read(v, cluster_lba(v, f->cur) + off / 512, k / 512, (uint8_t *)buf + done))
-            return -1;
-        done += k;
-        f->pos += k;
-        if (f->pos % csize == 0)
-            f->cur = step(v, f->contig, f->cur);
-    }
-    return done;
-}
-
-/* "Not properly unmounted" marks of a FAT32 volume, as a bit mask (0 = clean):
- *  FAT_DIRTY_BS: bit 0 of the boot sector's state byte (+0x41), the one Linux sets while the
- *                volume is mounted read/write and reports at mount ("Volume was not properly
- *                unmounted"); it only clears it at unmount when it found it clear, so once
- *                set it stays until fsck.fat repairs it;
- *  FAT_DIRTY_FAT: clean-shutdown bit (27) of FAT entry 1 at 0, used by Windows;
- *  FAT_DIRTY_ERR: hard-error bit (26) of FAT entry 1 at 0. */
-int fat_dirty(void)
-{
-    const uint8_t *b = (const uint8_t *)sec;
-    int d = 0;
-
-    if (emmc_read(vol.part, 1, sec))
-        return -1;
-    if (b[0x41] & 1)
-        d |= FAT_DIRTY_BS;
-    if (emmc_read(vol.fat, 1, sec))
-        return -1;
-    if (!(sec[1] & 1u << 27))
-        d |= FAT_DIRTY_FAT;
-    if (!(sec[1] & 1u << 26))
-        d |= FAT_DIRTY_ERR;
-    return d;
 }
 
 /* Data sectors of a file if its clusters are contiguous (first sector, count); a fragmented
@@ -348,33 +206,6 @@ int fat_extent(const struct fat_file *f, uint32_t *first, uint32_t *count)
     }
     *first = cluster_lba(v, f->cluster);
     *count = clusters * v->spc;
-    return 0;
-}
-
-static int find_cb(const struct fat_file *f, void *ctx)
-{
-    struct fat_file *want = ctx;
-    for (int i = 0; ; i++) {
-        if (f->name[i] != want->name[i])
-            return 0;
-        if (!f->name[i])
-            break;
-    }
-    *want = *f;
-    want->pos = 1;                              /* found */
-    return 1;
-}
-
-int fat_find_root(const char *name, struct fat_file *f)
-{
-    int i = 0;
-    for (; name[i] && i < 12; i++)
-        f->name[i] = name[i];
-    f->name[i] = 0;
-    f->pos = 0;
-    if (fat_list_root(find_cb, f) || !f->pos)
-        return -1;
-    f->pos = 0;
     return 0;
 }
 
@@ -635,12 +466,6 @@ int fat_list(const struct fat_dir *dr, int (*fn)(const struct fat_dirent *e, voi
                           fat32_list(v, dr->vol, v->root, fn, ctx);
     return v->exfat ? exfat_list(v, dr->vol, dr->cluster, dr->contig, dr->size, fn, ctx) :
                       fat32_list(v, dr->vol, dr->cluster, fn, ctx);
-}
-
-int fat_list_dir(uint32_t cluster, int (*fn)(const struct fat_dirent *e, void *ctx), void *ctx)
-{
-    struct fat_dir dr = { cluster, 0, FAT_VOL_INT, 0 };
-    return fat_list(&dr, fn, ctx);
 }
 
 void fat_dir_of(const struct fat_dirent *e, struct fat_dir *dr)

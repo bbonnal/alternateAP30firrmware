@@ -22,16 +22,6 @@ const char *screen_timeout_name(void)
     return names[settings.screen_off % CHOICES];
 }
 
-void screen_timeout_next(void)
-{
-    settings.screen_off = (uint8_t)((settings.screen_off + 1) % CHOICES);
-}
-
-int screen_locked(void)
-{
-    return !lit && locked;
-}
-
 int screen_lit(void)
 {
     return lit;

@@ -4,12 +4,13 @@
 #include <string.h>
 #include "fat.h"
 #include "ff.h"
+#include "perf.h"
 
 static FATFS fs __attribute__((section(".screenram")));
 static FIL fp __attribute__((section(".screenram")));
 static int is_open, wrote;
 
-int wf_open(const char *path, int write)
+static int wf_open_(const char *path, int write)
 {
     FRESULT r = f_mount(&fs, "0:", 1);
     if (!r && write)
@@ -25,7 +26,7 @@ int wf_open(const char *path, int write)
     return 0;
 }
 
-int wf_read(uint32_t off, void *buf, uint32_t n)
+static int wf_read_(uint32_t off, void *buf, uint32_t n)
 {
     UINT got = 0;
     memset(buf, 0, n);
@@ -38,7 +39,7 @@ int wf_read(uint32_t off, void *buf, uint32_t n)
     return (int)got;
 }
 
-int wf_write(uint32_t off, const void *buf, uint32_t n)
+static int wf_write_(uint32_t off, const void *buf, uint32_t n)
 {
     static const uint8_t zero[64];
     UINT put = 0;
@@ -58,7 +59,7 @@ int wf_write(uint32_t off, const void *buf, uint32_t n)
     return 0;
 }
 
-int wf_close(void)
+static int wf_close_(void)
 {
     FRESULT r = FR_OK;
     if (is_open) {
@@ -69,4 +70,36 @@ int wf_close(void)
         fat_forget();                           /* the read-only reader's cached sectors */
     is_open = wrote = 0;
     return r ? -100 - (int)r : 0;
+}
+
+int wf_open(const char *path, int write)
+{
+    const char *pp = perf_begin("wf open");
+    int r = wf_open_(path, write);
+    perf_end(pp);
+    return r;
+}
+
+int wf_read(uint32_t off, void *buf, uint32_t n)
+{
+    const char *pp = perf_begin("wf read");
+    int r = wf_read_(off, buf, n);
+    perf_end(pp);
+    return r;
+}
+
+int wf_write(uint32_t off, const void *buf, uint32_t n)
+{
+    const char *pp = perf_begin("wf write");
+    int r = wf_write_(off, buf, n);
+    perf_end(pp);
+    return r;
+}
+
+int wf_close(void)
+{
+    const char *pp = perf_begin("wf close");
+    int r = wf_close_();
+    perf_end(pp);
+    return r;
 }

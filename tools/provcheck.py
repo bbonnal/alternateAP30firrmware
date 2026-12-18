@@ -28,7 +28,7 @@ OK_ORIGINS = ("echo-mini-newfw@", "ReChord@", "rockbox@", "lvgl@",
 SOURCE_EXT = {".c", ".h", ".py", ".sh", ".ld", ".S", ".cmake"}
 VENDORED = ("firmware/third_party/", "firmware/hifi/")
 NO_HEADER_NEEDED = ("firmware/config/ffconf.h", "firmware/config/lv_conf.h")   # upstream templates, edited
-FORBIDDEN_PATH = re.compile(r"^(work/|resources/[^/]+/)|\.(img|IMG|gb|gbc|gba|sav)$|ap30_emmc_|\.hashcache$")
+FORBIDDEN_PATH = re.compile(r"^(work/|resources/[^/]+/)|\.(img|IMG|gb|gbc|gba|sav|state)$|ap30_emmc_|\.hashcache$")
 SDK_TEXT = re.compile(r"fuzhou|copyright[^\n]{0,40}rock-?chips?|2014 - 2014 \+ 5", re.I)
 # files of ours that quote those words on purpose (this guard, and the notes about it)
 SDK_TEXT_OK = ("tools/provcheck.py", "docs/", "resources/README.md", "README.md", "JOURNAL.md")

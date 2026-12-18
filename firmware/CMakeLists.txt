@@ -14,7 +14,7 @@ set(HELLO_SECONDS 6 CACHE STRING "The hello image ends this long after the last 
 set(HELLO_FIRST_SECONDS 6 CACHE STRING "How long the hello image waits for the first input")
 option(HELLO_FAST "The hello image switches to the 400 MHz PLL (core at 200 MHz)" OFF)
 
-# Warnings for our own code only; third-party code gets its own targets later
+# Warnings for our own code only; third-party code has its own targets (tp_*)
 add_library(ap30_warn INTERFACE)
 target_compile_options(ap30_warn INTERFACE -Os -g -ffreestanding -Wall -Wextra -Werror -Wshadow
     -Wformat=2 -Wstrict-prototypes -Wmissing-prototypes -Wvla -Wundef)
@@ -67,7 +67,7 @@ endforeach()
 add_library(ui_fonts STATIC ${UI_FONT_SRC})
 target_link_libraries(ui_fonts PUBLIC tp_lvgl)
 target_compile_options(ui_fonts PRIVATE -Os)
-add_library(ui STATIC ui/lv_port.c ui/vlist.c ui/app.c ui/pad.c ui/home.c ui/music.c ui/setpage.c ui/diagpage.c ui/btui.c ui/eqscreen.c ui/files.c ui/nowplay.c ui/art.c ui/status.c ui/screen.c)
+add_library(ui STATIC ui/lv_port.c ui/vlist.c ui/app.c ui/pad.c ui/home.c ui/music.c ui/setpage.c ui/diagpage.c ui/btui.c ui/eqscreen.c ui/files.c ui/nowplay.c ui/art.c ui/screen.c)
 target_include_directories(ui PUBLIC ui)
 target_link_libraries(ui PUBLIC tp_lvgl ui_fonts kern svc PRIVATE ap30_warn)
 
@@ -165,7 +165,7 @@ set(PLAYER_KEYS "" CACHE STRING "player: keys pressed by script, e.g. DDA..RRR.A
 if(NOT PLAYER_KEYS STREQUAL "")
     target_compile_definitions(player PRIVATE PLAYER_KEYS="${PLAYER_KEYS}")
 endif()
-option(PLAYER_BT "player: the Bluetooth screen with the real module (ui/btui.c; OFF: the home list opens the logging tool)" ON)
+option(PLAYER_BT "player: the Bluetooth screen with the real module (ui/btui.c; OFF: the Bluetooth tile opens the logging tool)" ON)
 if(PLAYER_BT)
     target_compile_definitions(player PRIVATE PLAYER_BT)
 endif()

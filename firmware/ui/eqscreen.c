@@ -6,7 +6,6 @@
 #include "app.h"
 #include "lvgl.h"
 #include "settings.h"
-#include "status.h"
 #include "theme.h"
 #include "vlist.h"
 
@@ -59,11 +58,6 @@ void eqs_apply(void)
     curve(&c);
     if (app_eq)
         app_eq(&c);
-}
-
-int eqs_visible(void)
-{
-    return scr != 0;
 }
 
 /* 20 Hz at 0, 20 kHz at G_W: three decades */

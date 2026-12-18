@@ -9,7 +9,6 @@
 #include "hifi_proto.h"
 #include "library.h"
 #include "settings.h"
-#include "status.h"
 #include "lvgl.h"
 #include "theme.h"
 #include "vlist.h"

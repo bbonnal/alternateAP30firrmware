@@ -9,7 +9,7 @@
 #include "text.h"
 #include "shim.h"
 
-extern uint32_t boot_regs[4], boot_tag;
+extern uint32_t boot_tag;
 static int lcd_up;
 int dev_quiet;
 
